@@ -32,6 +32,8 @@ tags:
     description: 연령대별 음성 안내와 음성 명령 해석
   - name: QR
     description: QR 발급, 단말기 결제 검증 및 재난지원금 잔액 차감
+  - name: Map
+    description: 지도 기반 주변 장소 검색 및 외부 지도 장소 등록
   - name: Notification
     description: 알림
 
@@ -572,6 +574,79 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /map/places/search:
+    get:
+      tags: [Map]
+      summary: 지도 기반 주변 장소 검색
+      description: 현재 위치 좌표를 기준으로 등록된 대피소·사용처를 거리순으로 조회합니다. 외부 지도 검색 결과는 서버가 API 키를 보호한 상태로 연동합니다.
+      parameters:
+        - in: query
+          name: latitude
+          required: true
+          schema:
+            type: number
+            format: double
+            example: 37.5665
+          description: 현재 위도
+        - in: query
+          name: longitude
+          required: true
+          schema:
+            type: number
+            format: double
+            example: 126.9780
+          description: 현재 경도
+        - in: query
+          name: radiusMeters
+          required: false
+          schema:
+            type: integer
+            minimum: 100
+            maximum: 10000
+            default: 3000
+          description: 검색 반경(미터)
+        - in: query
+          name: category
+          required: false
+          schema:
+            type: string
+            enum: [SHELTER, MERCHANT, PHARMACY, ETC]
+          description: 장소 유형 필터
+      responses:
+        '200':
+          description: 주변 장소 조회 성공
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MapPlaceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /admin/map/places/import:
+    post:
+      tags: [Map]
+      summary: 지도 검색 장소를 서비스 장소로 등록 (관리자)
+      description: 외부 지도 검색 결과를 바로 사용 가능 장소로 확정하지 않고, 관리자가 검토한 뒤 Place로 등록합니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MapPlaceImportRequest'
+      responses:
+        '201':
+          description: 지도 장소 등록 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Place'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /qr:
     post:
       tags: [QR]
@@ -933,6 +1008,82 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
 
   schemas:
+    MapPlaceResponse:
+      type: object
+      properties:
+        placeId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 서비스에 등록된 장소면 ID를 반환합니다.
+        name:
+          type: string
+          example: 서울시민안전대피소
+        category:
+          type: string
+          enum: [SHELTER, MERCHANT, PHARMACY, ETC]
+        address:
+          type: string
+          example: 서울특별시 중구 세종대로 110
+        latitude:
+          type: number
+          format: double
+          example: 37.5665
+        longitude:
+          type: number
+          format: double
+          example: 126.9780
+        distanceMeters:
+          type: integer
+          example: 420
+        source:
+          type: string
+          enum: [DAONPAY, NAVER_MAP]
+          example: DAONPAY
+        available:
+          type: boolean
+          description: 서비스 등록 장소의 현재 이용 가능 여부입니다.
+
+    MapPlaceImportRequest:
+      type: object
+      required: [name, category, sido, sigungu, address, latitude, longitude]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          example: 서울시민안전대피소
+        category:
+          type: string
+          enum: [SHELTER, MERCHANT, PHARMACY, ETC]
+        sido:
+          type: string
+          maxLength: 20
+          example: 서울특별시
+        sigungu:
+          type: string
+          maxLength: 30
+          example: 중구
+        address:
+          type: string
+          maxLength: 200
+          example: 서울특별시 중구 세종대로 110
+        latitude:
+          type: number
+          format: double
+          example: 37.5665
+        longitude:
+          type: number
+          format: double
+          example: 126.9780
+        sourcePlaceId:
+          type: string
+          nullable: true
+          description: 네이버 지도 등 외부 제공자의 장소 식별자
+        source:
+          type: string
+          enum: [NAVER_MAP, MANUAL]
+          default: NAVER_MAP
+
     QrIssueResponse:
       type: object
       properties:
