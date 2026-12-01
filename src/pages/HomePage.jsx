@@ -1,201 +1,182 @@
-import Badge from '../components/ui/Badge'
-import Button from '../components/ui/Button'
+import { Link } from 'react-router-dom'
+import { disasterApi, fundApi, whitelistApi } from '../api/endpoints'
+import { useApi } from '../api/hooks'
+import { disasterType, placeCategory, won } from '../api/labels'
+import { useAuth } from '../auth/auth'
+import VoiceAsk from '../components/VoiceAsk'
 import Icon from '../components/ui/Icon'
-import MockMap, { MapChip } from '../components/ui/MockMap'
-import { benefits, disaster, nearbyMerchants, nearbyShelters, STATUS, supports, won } from '../data/mock'
+import { Async, Button, Card, List, MoreLink, Row, Section } from '../components/ui/kit'
+import { FEATURES } from '../config/features'
+import { listOut, sentences, useScreenSpeech } from '../context/settings'
 
-const LEVEL_COLORS = ['bg-[#6ea8fe]', 'bg-[#f8cf5c]', 'bg-[#f7a04b]', 'bg-[#e5484d]']
-
-function DisasterHero() {
-  const total = supports.reduce((s, x) => s + x.amount, 0)
-  const counts = Object.keys(STATUS).map((k) => ({ ...STATUS[k], n: supports.filter((s) => s.status === k).length }))
-
-  return (
-    <section className="grid gap-6 rounded-3xl bg-navy p-6 text-white md:p-8 lg:grid-cols-[1fr_380px] lg:items-center">
-      <div>
-        <Badge tone="navy">재난 피해 현황</Badge>
-        <h1 className="mt-4 text-2xl font-bold md:text-[1.875rem]">{disaster.title}</h1>
-        <p className="mt-1 text-sm text-white/70">피해 지역: {disaster.region}</p>
-
-        <ol className="mt-6 grid grid-cols-4 gap-1.5">
-          {disaster.levels.map((lv, i) => (
-            <li key={lv} className="text-center">
-              <div className={`h-1.5 rounded-full ${i <= disaster.currentLevel ? LEVEL_COLORS[i] : 'bg-white/20'}`} />
-              <span
-                className={`mt-2 block text-xs ${i === disaster.currentLevel ? 'font-bold text-white' : 'text-white/60'}`}
-              >
-                {lv}
-              </span>
-            </li>
-          ))}
-        </ol>
-        <p className="mt-5 font-medium">{disaster.summary}</p>
-        <p className="mt-3 text-xs text-white/55">{disaster.notice}</p>
-      </div>
-
-      <div className="rounded-2xl bg-navy-light p-6">
-        <p className="text-sm text-white/70">확인 가능한 지원금 합계</p>
-        <p className="mt-2 text-3xl font-bold md:text-4xl">{won(total)}</p>
-        <ul className="mt-4 space-y-2.5">
-          {counts.map((c) => (
-            <li key={c.label} className="flex items-center justify-between">
-              <Badge tone={c.tone} dot>
-                {c.label}
-              </Badge>
-              <span className="text-sm">{c.n}건</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  )
-}
-
-function SupportCard({ item }) {
-  const st = STATUS[item.status]
-  return (
-    <article className="flex flex-col rounded-2xl border border-line bg-white p-5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-full bg-brand-soft text-brand">
-            <Icon name={item.icon} size={20} />
-          </span>
-          <h3 className="font-bold">{item.title}</h3>
-        </div>
-        <Badge tone={st.tone} dot>
-          {st.label}
-        </Badge>
-      </div>
-      <p className="mt-4 text-[1.75rem] font-bold">
-        {won(item.amount)}
-        {item.amountNote && <span className="ml-1.5 text-xs font-normal text-sub">{item.amountNote}</span>}
-      </p>
-      <p className="mt-2 flex-1 text-sm leading-relaxed text-sub">{item.desc}</p>
-      <Button to={item.action.to} variant={item.action.variant} full className="mt-4">
-        {item.action.label}
-      </Button>
-    </article>
-  )
-}
-
-function NearbyInfo() {
-  return (
-    <section>
-      <h2 className="text-xl font-bold text-navy">내 주변 긴급 정보</h2>
-      <p className="mt-2 text-sm text-sub">가상 위치 예시이며, 실제 운영 정보는 방문 전 확인해 주세요.</p>
-
-      <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_460px]">
-        <div>
-          <MockMap
-            className="h-[320px] md:h-[480px] lg:h-full lg:min-h-[640px]"
-            roadsH={[0.36, 0.74]}
-            roadsV={[0.31, 0.68]}
-            parks={[{ x: 0.04, y: 0.06, w: 0.2, h: 0.16 }]}
-            markers={[
-              ...nearbyMerchants.map((m) => ({ ...m, kind: 'merchant', label: m.name })),
-              { x: 0.86, y: 0.62, kind: 'merchant', label: '가맹점' },
-              ...nearbyShelters.map((s) => ({ ...s, kind: 'shelter', label: s.name })),
-              { x: 0.49, y: 0.52, kind: 'me', label: '내 위치' },
-            ]}
-          >
-            <MapChip className="absolute bottom-3 left-3">지도 영역 (가상 위치 · 예시)</MapChip>
-          </MockMap>
-          <div className="mt-3 flex gap-5 text-xs text-sub">
-            <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-brand" /> 지원금 사용 가능 가맹점
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-[#e5541b]" /> 대피소
-            </span>
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          <div>
-            <h3 className="mb-3 font-bold">지원금 사용 가능 가맹점</h3>
-            <ul className="space-y-3">
-              {nearbyMerchants.map((m) => (
-                <li key={m.id} className="rounded-2xl border border-line bg-white p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-bold">{m.name}</p>
-                      <p className="mt-0.5 text-sm text-sub">{m.meta}</p>
-                    </div>
-                    <Badge tone="ok" dot>
-                      지원금 사용 가능
-                    </Badge>
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <Button to="/whitelist" variant="outline" size="sm" className="h-11">
-                      <Icon name="navigation" size={16} /> 길찾기
-                    </Button>
-                    <Button to="/whitelist" variant="outline" size="sm" className="h-11">
-                      상세 정보
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="mb-3 font-bold">주변 대피소</h3>
-            <ul className="space-y-3">
-              {nearbyShelters.map((s) => (
-                <li key={s.id} className="rounded-2xl border border-line bg-white p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-bold">{s.name}</p>
-                      <p className="mt-0.5 text-sm text-sub">{s.meta}</p>
-                    </div>
-                    <Badge tone="shelter">
-                      대피소
-                    </Badge>
-                  </div>
-                  <p className="mt-2 text-sm">{s.capacity}</p>
-                  <Button to="/whitelist" variant="outline" size="sm" full className="mt-3 h-11">
-                    <Icon name="navigation" size={16} /> 길찾기
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
+// 홈: ① 내 지원금 얼마? ② 어디서 쓰지? ③ 말로 찾기 — 꼭 필요한 것만
 export default function HomePage() {
+  const { isLoggedIn, user } = useAuth()
+  const fund = useApi(() => fundApi.me(), [], { enabled: isLoggedIn })
+  const places = useApi(() => whitelistApi.list({ page: 0, size: 4 }), [], { enabled: isLoggedIn })
+  const disasters = useApi(() => disasterApi.list({ status: 'ONGOING', page: 0, size: 1 }), [], { enabled: FEATURES.disasters })
+
+  // 화면 읽어 주기: 지금 홈에 보이는 내용
+  useScreenSpeech(
+    !isLoggedIn
+      ? sentences(
+          '다온페이 홈이에요.',
+          '받은 재난지원금을 QR 하나로 바로 쓸 수 있어요.',
+          '화면 가운데에 로그인과 회원가입 버튼이 있어요.',
+          '아래에는 사용처, 약국, 대피소 바로가기와 말로 찾기 버튼이 있어요.',
+        )
+      : fund.loading || places.loading
+        ? null
+        : sentences(
+            '다온페이 홈이에요.',
+            fund.data && `${user?.name ?? '회원'}님이 쓸 수 있는 지원금은 ${won(fund.data.balance)}이에요.`,
+            fund.data?.totalGranted > 0 && `지금까지 받은 지원금은 ${won(fund.data.totalGranted)}이에요.`,
+            fund.data?.noWallet && '아직 받은 지원금이 없어요.',
+            fund.data && '지원금 칸을 누르면 어떤 지원금인지와 쓴 내역을 자세히 볼 수 있어요.',
+            '그 아래에 QR 결제 버튼과 사용처 보기 버튼이 있어요.',
+            '사용처, 약국, 대피소 바로가기와 말로 찾기 버튼도 있어요.',
+            places.data?.content?.length > 0 && `지금 쓸 수 있는 곳은 ${listOut(places.data.content.map((p) => p.name))}이에요.`,
+          ),
+  )
+
   return (
-    <div className="space-y-10">
-      <DisasterHero />
+    <div className="flex flex-col gap-6">
+      {/* 진행 중 재난 (서버 준비되면 FEATURES.disasters 켜기) */}
+      {FEATURES.disasters && disasters.data?.content?.[0] && (
+        <Link to="/shelters" className="flex items-center gap-3 rounded-[20px] bg-point-soft px-4 py-3 text-point">
+          <Icon name={disasterType(disasters.data.content[0].disasterType).icon} size={24} />
+          <span className="min-w-0 flex-1 truncate text-t16 font-bold">{disasters.data.content[0].disasterName}</span>
+          <span className="text-t14 font-bold">대피소 보기</span>
+        </Link>
+      )}
 
-      <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
-        {supports.map((s) => (
-          <SupportCard key={s.id} item={s} />
-        ))}
-      </section>
-
-      <section>
-        <h2 className="mb-4 text-xl font-bold text-navy">나에게 맞는 추가 혜택</h2>
-        <div className="grid gap-4 md:grid-cols-3 lg:gap-5">
-          {benefits.map((b) => (
-            <article key={b.title} className="flex flex-col rounded-2xl border border-line bg-white p-6">
-              <span className="grid size-12 place-items-center rounded-full bg-brand-soft text-brand">
-                <Icon name={b.icon} size={22} />
+      {/* ① 내 지원금 */}
+      {isLoggedIn ? (
+        <Card className="relative flex flex-col gap-5 overflow-hidden p-5">
+          <span aria-hidden="true" className="pointer-events-none absolute -top-16 -right-10 size-44 rounded-full bg-sky-50" />
+          <Link
+            to="/my/fund"
+            aria-label="내 지원금 자세히 보기"
+            data-no-speak
+            className="relative -m-2 flex flex-col gap-1 rounded-[18px] p-2 transition-colors active:bg-sky-50/70"
+          >
+            <p className="flex items-center justify-between gap-2 text-t16 text-sub">
+              <span>
+                <b className="text-ink">{user?.name ?? '회원'}</b>님이 쓸 수 있는 지원금
               </span>
-              <h3 className="mt-4 text-lg font-bold">{b.title}</h3>
-              <p className="mt-2 flex-1 text-sm text-sub">{b.desc}</p>
-              <Button variant="outline" full className="mt-4">
-                확인하기
-              </Button>
-            </article>
-          ))}
-        </div>
-      </section>
+              <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-sky-50 px-2.5 py-1 text-t14 font-bold text-brand">
+                자세히
+                <Icon name="chevronRight" size={16} />
+              </span>
+            </p>
+            {fund.loading && !fund.data ? (
+              <span className="h-10 w-48 animate-pulse rounded-[10px] bg-sky-50" />
+            ) : fund.error ? (
+              <p className="text-t15 text-danger">{fund.error.message}</p>
+            ) : (
+              <>
+                <p className="text-t40 leading-tight font-bold tracking-tight text-ink-strong">{won(fund.data?.balance)}</p>
+                {fund.data?.noWallet && <p className="text-t14 text-sub">아직 받은 지원금이 없어요. 지급되면 여기에 바로 보여요.</p>}
+                {fund.data?.totalGranted > 0 && (
+                  <div className="mt-1 flex flex-col gap-1.5">
+                    <div className="h-2 overflow-hidden rounded-full bg-sky-50">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-sky-400 to-brand"
+                        style={{ width: `${Math.min(100, (fund.data.balance / fund.data.totalGranted) * 100)}%` }}
+                      />
+                    </div>
+                    <p className="text-t14 text-sub">받은 지원금 {won(fund.data.totalGranted)} 중 남은 돈</p>
+                  </div>
+                )}
+              </>
+            )}
+          </Link>
+          <div className="relative grid grid-cols-2 gap-2">
+            <Button to="/qr" icon="qr">
+              QR 결제
+            </Button>
+            <Button to="/places" variant="sky" icon="store">
+              사용처 보기
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        <Card className="relative flex flex-col gap-5 overflow-hidden bg-gradient-to-br from-sky-50 via-white to-white p-6">
+          <span aria-hidden="true" className="pointer-events-none absolute -top-10 -right-8 size-36 rounded-full bg-sky-100/70" />
+          <div className="relative flex flex-col gap-2">
+            <span className="w-fit rounded-full bg-white px-3 py-1 text-t13 font-bold text-brand ring-1 ring-sky-100">재난지원금 사용 도우미</span>
+            <p className="text-t24 leading-snug font-bold text-ink-strong">
+              받은 지원금,
+              <br />
+              <span className="text-brand">QR 하나로</span> 바로 써요
+            </p>
+            <p className="text-t15 text-sub">쓸 수 있는 가게와 대피소를 쉽게 찾아 드려요.</p>
+          </div>
+          <div className="relative grid grid-cols-2 gap-2">
+            <Button to="/login">로그인</Button>
+            <Button to="/signup" variant="sky">
+              회원가입
+            </Button>
+          </div>
+        </Card>
+      )}
 
-      <NearbyInfo />
+      {/* ② 종류별 바로가기 */}
+      <div className="grid grid-cols-3 gap-2">
+        {['MERCHANT', 'PHARMACY', 'SHELTER'].map((k) => {
+          const c = placeCategory(k)
+          const point = c.tone === 'point'
+          return (
+            <Link
+              key={k}
+              to={k === 'SHELTER' ? '/shelters' : `/places?type=${k}`}
+              className="flex flex-col items-center gap-2 rounded-[20px] bg-white py-4 shadow-[0_1px_2px_rgba(31,99,224,0.04),0_6px_20px_rgba(31,99,224,0.07)] transition-transform active:scale-[0.98]"
+            >
+              <span className={`grid size-12 place-items-center rounded-full ${point ? 'bg-point-soft text-point' : 'bg-sky-50 text-brand'}`}>
+                <Icon name={c.icon} size={26} />
+              </span>
+              <span className="text-t16 font-bold text-ink">{c.label}</span>
+            </Link>
+          )
+        })}
+      </div>
+
+      {/* ③ 말로 찾기 */}
+      <VoiceAsk />
+
+      {/* 지원금 찾기 (서버 준비되면 FEATURES.benefits 켜기) */}
+      {FEATURES.benefits && (
+        <Link to="/find" className="flex items-center gap-4 rounded-[24px] bg-brand px-5 py-5 text-white">
+          <Icon name="search" size={28} />
+          <span className="flex-1 text-t18 font-bold">내 지원금 찾기</span>
+          <Icon name="chevronRight" size={24} />
+        </Link>
+      )}
+
+      {/* 지금 쓸 수 있는 곳 */}
+      {isLoggedIn && (
+        <Section title="지금 쓸 수 있는 곳" action={<MoreLink to="/places" />}>
+          <Async state={places} rows={3} empty={<Card className="px-5 py-6 text-center text-t15 text-sub">아직 등록된 곳이 없어요.</Card>}>
+            {(d) => (
+              <List>
+                {d.content.map((p) => {
+                  const c = placeCategory(p.type)
+                  return (
+                    <Row
+                      key={p.placeId}
+                      to={`/places/${p.placeId}`}
+                      icon={c.icon}
+                      tone={c.tone === 'point' ? 'point' : c.tone === 'ok' ? 'ok' : 'brand'}
+                      title={p.name}
+                      desc={[p.typeLabel ?? c.label, p.region].filter(Boolean).join(' · ')}
+                    />
+                  )
+                })}
+              </List>
+            )}
+          </Async>
+        </Section>
+      )}
     </div>
   )
 }

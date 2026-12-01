@@ -1,29 +1,88 @@
 @import "tailwindcss";
 
-/* 다온페이 디자인 토큰 (Figma 'Design System' 기준) */
+/* 다온페이 디자인 토큰 (Figma 'Web - Desktop' 화면 기준) */
 @theme {
   --font-sans: "Noto Sans KR", system-ui, -apple-system, sans-serif;
 
-  --color-brand: #1f5bd8;
+  /* 브랜드 */
+  --color-brand: #1f63e0;
   --color-brand-dark: #1849b3;
-  --color-brand-soft: #e8f0fe;
+  --color-brand-soft: #e6f0ff;
   --color-navy: #0b2a5b;
+  --color-navy-2: #16407f;
+  --color-navy-chip: #1d417f;
   --color-navy-light: #183d78;
-  --color-ink: #191f28;
+  --color-sky: #bbd0f5;
+  --color-sky-mute: #9db4de;
+  --color-sky-text: #c9d6f0;
+
+  /* 글자 */
+  --color-ink: #1f2937;
+  --color-ink-strong: #191f28;
   --color-sub: #5b6472;
   --color-mute: #9aa1ac;
-  --color-line: #e3e7ee;
-  --color-surface: #f4f6fa;
-  --color-page: #f3f5f9;
+  --color-placeholder: #9aa3b2;
+  --color-date: #808080;
 
-  --color-ok: #1a7f43;
-  --color-ok-soft: #e9f7ef;
-  --color-warn: #b25e00;
-  --color-warn-soft: #fff4e0;
-  --color-danger: #c62828;
-  --color-danger-soft: #fdecec;
+  /* 면·선 */
+  --color-line: #e3e7ee;
+  --color-line-soft: #cccccc;
+  --color-surface: #f4f6fa;
+  --color-page: #f3f7fd;
+  --color-thead: #f1f4f9;
+  --color-tile: #f7f9fc;
+  --color-chip: #f1f3f6;
+  --color-segment: #e9edf4;
+  --color-selected: #f7faff;
+
+  /* 하늘색 단계 + 포인트 색 (심플 블루 테마) */
+  --color-sky-50: #eef6ff;
+  --color-sky-100: #dcecff;
+  --color-sky-200: #bcdaff;
+  --color-sky-400: #63adff;
+  --color-sky-500: #3b93f7;
+  --color-point: #f26b4a;
+  --color-point-soft: #fff0eb;
+
+  /* 상태 */
+  --color-ok: #0e7a3e;
+  --color-ok-soft: #e6f5ec;
+  --color-ok-2: #1a7f43;
+  --color-ok-2-soft: #e9f7ef;
+  --color-warn: #9a5b00;
+  --color-warn-soft: #fff3dc;
+  --color-danger: #c2260f;
+  --color-danger-soft: #fdebe8;
+  --color-shelter: #d9480f;
+  --color-shelter-soft: #fff0e8;
   --color-pin: #e5484d;
-  --color-park: #dcebd8;
+
+  /* 지도 */
+  --color-map: #e7eef8;
+  --color-map-2: #eef1f5;
+  --color-park: #d5ebdd;
+  --color-park-2: #dcebd8;
+  --color-building: #e4e8ee;
+  --color-toggle-off: #c4cbd8;
+
+  /* 글자 크기 (Figma px → rem, 접근성 '글자 크기' 설정에 따라 함께 커져요) */
+  --text-t10: 0.625rem;
+  --text-t11: 0.6875rem;
+  --text-t12: 0.75rem;
+  --text-t13: 0.8125rem;
+  --text-t14: 0.875rem;
+  --text-t15: 0.9375rem;
+  --text-t16: 1rem;
+  --text-t17: 1.0625rem;
+  --text-t18: 1.125rem;
+  --text-t20: 1.25rem;
+  --text-t22: 1.375rem;
+  --text-t24: 1.5rem;
+  --text-t28: 1.75rem;
+  --text-t30: 1.875rem;
+  --text-t32: 2rem;
+  --text-t40: 2.5rem;
+  --text-t44: 2.75rem;
 }
 
 /* 접근성 설정의 '글자 크기'가 html font-size를 바꿔 전체 화면에 적용돼요 */
@@ -33,5 +92,21 @@ html {
 
 body {
   @apply bg-page font-sans text-ink antialiased;
+  line-height: 1.5;
   word-break: keep-all;
+}
+
+/* 가로로 넘기는 줄의 스크롤바 숨기기 (넘기기는 그대로 돼요) */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 결제 완료 체크 표시가 톡 튀어나오는 효과 */
+@keyframes pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
 }

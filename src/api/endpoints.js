@@ -1,0 +1,147 @@
+import { syncFundLog } from '../lib/fundLog'
+import { http } from './client'
+
+// ─────────────────────────────────────────────
+// DaonPay_Server (main 브랜치) 에 실제로 있는 API
+// 명세: 서버 레포의 daonPaySwagger.yaml / GitHub Pages 스웨거 화면
+// ─────────────────────────────────────────────
+
+export const userApi = {
+  // { email, password(8자 이상), name } → { userId, email, name, role }
+  signup: (body) => http.post('/users/signup', body, { auth: false }),
+  // { email, password } → { accessToken, userId, name, role }   (테스트 계정은 email 자리에 'test')
+  login: (body) => http.post('/users/login', body, { auth: false }),
+}
+
+export const fundApi = {
+  // → { userId, totalGranted, balance, noWallet }
+  // 아직 지원금을 한 번도 받지 않은 사람은 서버가 404(SUPPORT_FUND_001)를 줘요. 화면에서는 0원으로 보여 줘요.
+  me: () =>
+    http
+      .get('/support-funds/me')
+      .catch((e) => {
+        if (e.status === 404) return { totalGranted: 0, balance: 0, noWallet: true }
+        throw e
+      })
+      .then((f) => {
+        syncFundLog(f) // 잔액이 바뀐 만큼 지원금 내역에 남겨요
+        return f
+      }),
+  // 거래 내역 (스웨거 /wallets/me/transactions, 서버 구현 전) → { content: [{ transactionId, transactionType, amount, balanceAfter, createdAt }], ... }
+  // transactionType: SUPPORT_PAYMENT(지원금 받음) | PAYMENT(사용) | REFUND | ADJUSTMENT
+  // 받은 지원금 건별 정보 (서버 구현 전, 요청서 참고)
+  // → [{ grantId, amount, programName, disasterType, organization, expiresAt, memo, grantedAt }]
+  grants: () => http.get('/support-funds/me/grants'),
+  transactions: ({ type, page = 0, size = 50 } = {}) =>
+    http.get('/wallets/me/transactions', { query: { transactionType: type, page, size } }),
+}
+
+export const qrApi = {
+  // 결제용 QR 발급 → { qrToken, expiresAt, ttlSeconds }  (가게 단말기가 이 QR을 찍어 결제해요)
+  issue: () => http.post('/qr'),
+}
+
+export const placeApi = {
+  // { category: SHELTER|MERCHANT|PHARMACY|ETC, region(시도 또는 시군구), keyword, productName, status, page, size }
+  // → { content: [{ placeId, placeName, category, sido, sigungu, address, status, isActive, products: [{ productId, productName }] }], ... }
+  list: (query) => http.get('/places', { query }),
+  get: (id) => http.get(`/places/${id}`),
+}
+
+export const mapApi = {
+  // 내 위치 근처 등록 장소를 가까운 순으로 → [{ placeId, name, category, address, latitude, longitude, distanceMeters, source, available }]
+  // ※ 스웨거에만 있고 서버 코드는 아직이에요. 없으면 화면이 주소로 위치를 찾아 대신 보여 줘요.
+  search: ({ latitude, longitude, radiusMeters, category }) => http.get('/map/places/search', { query: { latitude, longitude, radiusMeters, category } }),
+}
+
+export const whitelistApi = {
+  // 지금 쓸 수 있는(운영 중) 곳 { region, page, size }
+  // → { content: [{ placeId, name, type, typeLabel, region, address }], ... }
+  list: (query) => http.get('/whitelists', { query }),
+}
+
+export const voiceApi = {
+  // { transcript, audience: CHILD_TEEN|ADULT|SENIOR } → { intent, speech, actionable }
+  command: (transcript, audience = 'SENIOR') => http.post('/voice/commands', { transcript, audience }),
+}
+
+// ── 관리자 전용 (ADMIN 계정으로 로그인해야 해요) ──
+export const adminApi = {
+  // 사용처
+  createPlace: (body) => http.post('/places', body), // { placeName, category, sido, sigungu, address, productNames: [] }
+  setPlaceStatus: (id, status) => http.patch(`/places/${id}/status`, { status }), // OPEN | SUSPENDED | CLOSED
+  addProduct: (id, productName) => http.post(`/places/${id}/products`, { productName }),
+  removeProduct: (id, productId) => http.del(`/places/${id}/products/${productId}`),
+  statusHistory: (id) => http.get(`/whitelists/${id}/status-history`), // [{ historyId, previousStatus, changedStatus, changedAt }]
+  // AI(규칙 기반) 사용처 변경 제안 — 만들기만 하고, 승인해야 실제 상태가 바뀌어요
+  createProposals: (region, disasterSituation) => http.post('/admin/whitelist-proposals', { region, disasterSituation }),
+  proposals: (status) => http.get('/admin/whitelist-proposals', { query: { status } }), // PENDING | APPROVED | REJECTED
+  proposalAudits: (id) => http.get(`/admin/whitelist-proposals/${id}/audits`),
+  reviewProposal: (id, approved, comment) => http.patch(`/admin/whitelist-proposals/${id}/review`, { approved, comment }),
+  // 지원금 지급
+  grant: (userId, amount) => http.post(`/support-funds/${userId}/grants`, { amount }), // → { userId, totalGranted, balance }
+  // 가게 단말기
+  registerTerminal: (name, placeId) => http.post('/terminals', { name, placeId }), // → { id, terminalCode, secret(한 번만 보여 줌), ... }
+  terminals: () => http.get('/terminals'),
+  setTerminalStatus: (id, status) => http.patch(`/terminals/${id}/status`, { status }), // ACTIVE | INACTIVE | BLOCKED
+}
+
+// ── 가게 단말기 (사람 로그인 대신 단말기 코드·비밀키로 인증) ──
+const terminalHeaders = ({ code, secret }) => ({ 'X-Terminal-Code': code, 'X-Terminal-Secret': secret })
+export const terminalApi = {
+  authenticate: (code, secret) => http.post('/terminals/authenticate', { terminalCode: code, secret }, { auth: false }),
+  // 손님 QR로 결제 → 승인되면 서버가 그 금액만큼 손님 지원금에서 빼요.
+  // → { requestId, approved, result, message, purchaseAmount, remainingBalance, verifiedAt }
+  //   result: APPROVED | QR_NOT_FOUND | QR_EXPIRED | QR_ALREADY_USED | QR_REVOKED | PLACE_UNAVAILABLE | INSUFFICIENT_BALANCE
+  verify: (cred, requestId, qrToken, purchaseAmount) =>
+    http.post('/qr/verify', { requestId, qrToken, purchaseAmount }, { auth: false, headers: terminalHeaders(cred) }),
+  verification: (cred, requestId) => http.get(`/qr/verifications/${requestId}`, { auth: false, headers: terminalHeaders(cred) }),
+}
+
+// ── 토스식 결제 (가게가 QR을 띄우고 손님이 찍어서 결제) ──
+// ※ 아직 서버에 없어요. 백엔드 요청서: docs/결제API_요청서.md
+//   서버가 없으면(404) 단말기는 '임시 QR'(사용처·금액만 담은 주소)을 띄우고, 손님 화면은 결제 직전까지만 보여 줘요.
+export const paymentApi = {
+  // 단말기: 결제 요청 만들기 → { requestCode, amount, placeId, placeName, status, expiresAt }
+  createRequest: (cred, amount) => http.post('/payment-requests', { amount }, { auth: false, headers: terminalHeaders(cred) }),
+  // 단말기: 손님이 결제했는지 확인 → { requestCode, status: PENDING|PAID|CANCELED|EXPIRED, paidAt, paymentId }
+  requestStatus: (cred, code) => http.get(`/payment-requests/${code}/status`, { auth: false, headers: terminalHeaders(cred) }),
+  cancelRequest: (cred, code) => http.post(`/payment-requests/${code}/cancel`, undefined, { auth: false, headers: terminalHeaders(cred) }),
+  // 손님: 결제 요청 보기 → { requestCode, amount, placeId, placeName, category, status, expiresAt }
+  getRequest: (code) => http.get(`/payment-requests/${code}`),
+  // 손님: 결제하기 → { paymentId, amount, placeName, balanceAfter, paidAt }
+  pay: (code) => http.post(`/payment-requests/${code}/pay`),
+}
+
+// ─────────────────────────────────────────────
+// 아직 서버에 없는 API (스웨거 명세만 있음) — config/features.js 에서 켜요
+// ─────────────────────────────────────────────
+
+export const disasterApi = {
+  list: (query) => http.get('/disasters', { query }),
+  get: (id) => http.get(`/disasters/${id}`),
+}
+
+export const programApi = {
+  list: (query) => http.get('/support-programs', { query }),
+  get: (id) => http.get(`/support-programs/${id}`),
+  eligibility: (id) => http.get(`/support-programs/${id}/eligibility`),
+}
+
+export const matchApi = {
+  request: (body) => http.post('/matches', body),
+  mine: () => http.get('/matches/me'),
+}
+
+export const applicationApi = {
+  create: (body) => http.post('/applications', body),
+  mine: (query) => http.get('/applications/me', { query }),
+  get: (id) => http.get(`/applications/${id}`),
+  cancel: (id) => http.patch(`/applications/${id}/cancel`),
+}
+
+export const notificationApi = {
+  mine: (query) => http.get('/notifications/me', { query }),
+  read: (id) => http.patch(`/notifications/${id}/read`),
+  readAll: () => http.patch('/notifications/read-all'),
+}
