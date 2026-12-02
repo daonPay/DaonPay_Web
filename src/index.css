@@ -90,28 +90,6 @@ html {
   font-size: var(--app-font-size, 16px);
 }
 
-/* 선명한 화면 (고령층 · 저시력): 흐린 회색 글자와 연한 선을 진하게, 버튼 테두리를 또렷하게
-   Tailwind 색 유틸리티는 이 변수들을 읽어서, 변수만 바꿔도 화면 전체에 적용돼요 */
-html[data-contrast='high'] {
-  --color-sub: #2b3442;
-  --color-mute: #4a5463;
-  --color-placeholder: #5b6472;
-  --color-date: #3d4655;
-  --color-ink: #111827;
-  --color-ink-strong: #000000;
-  --color-line: #8d97a8;
-  --color-line-soft: #8d97a8;
-  --color-sky-100: #9cbcf0;
-  --color-sky-400: #1f63e0;
-  --color-brand: #1647b8;
-  --color-point: #c2410c;
-  --color-page: #ffffff;
-}
-html[data-contrast='high'] :focus-visible {
-  outline: 3px solid #000;
-  outline-offset: 2px;
-}
-
 body {
   @apply bg-page font-sans text-ink antialiased;
   line-height: 1.5;

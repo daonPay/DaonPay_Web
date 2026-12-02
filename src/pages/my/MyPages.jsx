@@ -13,7 +13,7 @@ const ROLE = { VULNERABLE: '우선 지원 대상', GENERAL: '일반', ADMIN: '�
 
 export function MyPage() {
   const { isLoggedIn, user, logout } = useAuth()
-  const { fontSize, setFontSize, voiceGuide, setVoiceGuide, mode, setMode, notify, speak, speechRate, setSpeechRate, highContrast, setHighContrast } = useSettings()
+  const { fontSize, setFontSize, voiceGuide, setVoiceGuide, mode, setMode, notify, speak, speechRate, setSpeechRate } = useSettings()
   const fund = useApi(qk.fund, () => fundApi.me(), { enabled: isLoggedIn })
   useScreenSpeech(
     isLoggedIn && fund.loading
@@ -28,7 +28,6 @@ export function MyPage() {
           `글자 크기를 바꿀 수 있어요. 지금 글자 크기는 ${josa(FONT_SIZES.find((f) => f.key === fontSize)?.label, '이에요/예요')}.`,
           `읽는 빠르기는 ${josa(SPEECH_RATES.find((r) => r.key === speechRate)?.label, '이에요/예요')}.`,
           `자동으로 읽어 주기는 ${voiceGuide ? '켜져' : '꺼져'} 있어요.`,
-          `선명한 화면은 ${highContrast ? '켜져' : '꺼져'} 있어요.`,
         ),
   )
 
@@ -167,16 +166,6 @@ export function MyPage() {
               ))}
             </div>
           </div>
-          <Toggle
-            icon="sun"
-            label="선명한 화면"
-            desc="흐린 글자와 테두리를 진하게 해요"
-            on={highContrast}
-            onClick={() => {
-              setHighContrast(!highContrast)
-              notify(highContrast ? '선명한 화면을 껐어요.' : '선명한 화면을 켰어요.')
-            }}
-          />
         </Card>
       </Section>
 

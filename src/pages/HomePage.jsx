@@ -40,7 +40,7 @@ function StandardHome() {
         ? null
         : sentences(
             '다온페이 홈이에요.',
-            '맨 위의 이 화면 듣기 버튼을 누르면 언제든 화면을 읽어 드려요. 그 아래에서 글자 크기와 선명한 화면, 쉬운 화면을 바꿀 수 있어요.',
+            '맨 위의 이 화면 듣기 버튼을 누르면 언제든 화면을 읽어 드려요. 그 아래에서 글자 크기와 쉬운 화면을 바꿀 수 있어요.',
             fund.data && `${user?.name ?? '회원'}님이 쓸 수 있는 지원금은 ${won(fund.data.balance)}이에요.`,
             fund.data?.totalGranted > 0 && `지금까지 받은 지원금은 ${won(fund.data.totalGranted)}이에요.`,
             fund.data?.noWallet && '아직 받은 지원금이 없어요.',

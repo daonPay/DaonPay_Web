@@ -2,7 +2,7 @@ import { FONT_SIZES, MODES, useSettings } from '../context/settings'
 import Icon from './ui/Icon'
 
 // 홈 맨 위 '보기 도우미' (고령층 UI/UX)
-// 설정 화면까지 찾아 들어가지 않아도 홈에서 바로: 이 화면 듣기 · 자동으로 읽어 주기 · 글자 크기 · 선명한 화면 · 화면 바꾸기
+// 설정 화면까지 찾아 들어가지 않아도 홈에서 바로: 이 화면 듣기 · 자동으로 읽어 주기 · 글자 크기 · 화면 바꾸기
 //  - 이 화면 듣기: 한 번 누르면 지금 화면을 처음부터 읽어 줘요. 읽는 중에 누르면 멈춰요. (자동 읽기를 안 켜도 돼요)
 //  - 자동으로 읽어 주기: 화면이 바뀔 때마다, 버튼을 누를 때마다 읽어 줘요.
 //  - 글자 크기: 5단계. 지금 몇 단계인지 점으로 보여 주고, 바꾸면 바뀐 크기를 소리로도 알려 줘요.
@@ -12,8 +12,6 @@ export default function AccessBar({ big = false }) {
     setVoiceGuide,
     fontSize,
     stepFontSize,
-    highContrast,
-    setHighContrast,
     mode,
     setMode,
     notify,
@@ -119,23 +117,6 @@ export default function AccessBar({ big = false }) {
     </div>
   )
 
-  const contrast = (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={highContrast}
-      data-no-speak
-      onClick={() => {
-        setHighContrast(!highContrast)
-        tell(highContrast ? '선명한 화면을 껐어요.' : '선명한 화면을 켰어요. 글자와 테두리가 더 진해져요.')
-      }}
-      className={`${box} ${big ? '' : 'grow'} ${highContrast ? 'bg-ink-strong text-white' : plain}`}
-    >
-      <Icon name="sun" size={big ? 24 : 18} />
-      {highContrast ? '선명하게 켜짐' : '선명하게'}
-    </button>
-  )
-
   const modeBtn = (
     <button
       type="button"
@@ -143,21 +124,20 @@ export default function AccessBar({ big = false }) {
         setMode(other)
         notify(`${MODES[other].label}으로 바꿨어요.`)
       }}
-      className={`${box} ${big ? '' : 'grow'} bg-white text-brand ring-1 ring-sky-100`}
+      className={`${box} ${big ? 'col-span-2' : 'grow'} bg-white text-brand ring-1 ring-sky-100`}
     >
       <Icon name="home" size={big ? 24 : 18} />
       {MODES[other].label}
     </button>
   )
 
-  // 쉬운 화면(big): 한 줄에 하나씩 크게, 맨 아래 줄만 둘
+  // 쉬운 화면(big): 한 줄에 하나씩 크게
   if (big)
     return (
       <section className="grid grid-cols-2 gap-2" aria-label="보기 도우미">
         {listen}
         {auto}
         {size}
-        {contrast}
         {modeBtn}
       </section>
     )
@@ -172,7 +152,6 @@ export default function AccessBar({ big = false }) {
       </div>
       <div className="flex flex-wrap gap-2">
         {size}
-        {contrast}
         {modeBtn}
       </div>
     </section>

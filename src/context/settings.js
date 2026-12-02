@@ -19,8 +19,6 @@ export function useSettings() {
   const stepFontSize = useSettingsStore((s) => s.stepFontSize)
   const speechRate = useSettingsStore((s) => s.speechRate)
   const setSpeechRate = useSettingsStore((s) => s.setSpeechRate)
-  const highContrast = useSettingsStore((s) => s.highContrast)
-  const setHighContrast = useSettingsStore((s) => s.setHighContrast)
   const toast = useUiStore((s) => s.toast)
   const speaking = useUiStore((s) => s.speaking)
   return {
@@ -29,8 +27,6 @@ export function useSettings() {
     stepFontSize,
     speechRate,
     setSpeechRate,
-    highContrast,
-    setHighContrast,
     voiceGuide,
     setVoiceGuide,
     mode,
