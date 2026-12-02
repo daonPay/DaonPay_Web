@@ -35,6 +35,13 @@ export default function SettingsProvider({ children }) {
     const onClick = (e) => {
       const el = e.target.closest?.('button, a, [role="tab"], [role="radio"], [role="switch"]')
       if (!el || el.dataset.noSpeak !== undefined) return
+      // 다른 화면으로 넘어가는 링크는 이름을 읽지 않아요. 넘어간 화면이 곧 '○○ 화면이에요'로 소개하니까,
+      // 여기서도 읽으면 '로그인, 로그인 화면이에요'처럼 같은 말을 두 번 하게 돼요. (전화 걸기 · 새 창 링크는 그대로 읽어요)
+      if (el.tagName === 'A') {
+        const href = el.getAttribute('href') || ''
+        const goesToScreen = href.startsWith('/') && el.target !== '_blank'
+        if (goesToScreen && new URL(href, location.href).pathname !== location.pathname) return
+      }
       const label = (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim()
       if (label && label.length <= 30) speak(label)
     }
