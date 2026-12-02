@@ -9,7 +9,7 @@ import { FONT_SIZES, MODES, SPEECH_RATES, josa, sentences, useScreenSpeech, useS
 import Icon from '../../components/ui/Icon'
 import { Button, Card, IconBox, List, Row, Screen, Section } from '../../components/ui/kit'
 
-const ROLE = { VULNERABLE: '우선 지원 대상', GENERAL: '일반', ADMIN: '관리자' }
+const ROLE = { VULNERABLE: '먼저 돕는 분', GENERAL: '일반', ADMIN: '관리자' }
 
 export function MyPage() {
   const { isLoggedIn, user, logout } = useAuth()

@@ -20,7 +20,7 @@ import { Button, Card, Choice, Empty, IconBox, Pill, Screen, Skeleton, inputCls 
 const AGES = [60, 65, 70, 75, 80]
 const QUESTIONS = [
   { key: 'gender', label: '성별', options: [['MALE', '남성'], ['FEMALE', '여성'], [null, '말 안 할래요']] },
-  { key: 'householder', label: '세대주인가요?', options: [[true, '네'], [false, '아니요'], [null, '잘 몰라요']] },
+  { key: 'householder', label: '집 대표(세대주)인가요?', options: [[true, '네'], [false, '아니요'], [null, '잘 몰라요']] },
   { key: 'hasChildren', label: '자녀가 있나요?', options: [[true, '있어요'], [false, '없어요'], [null, '말 안 할래요']] },
   { key: 'livesAlone', label: '혼자 사세요?', options: [[true, '네'], [false, '아니요'], [null, '말 안 할래요']] },
 ]
@@ -61,10 +61,10 @@ export function BenefitFindPage() {
         : list.error
           ? '지원금 정보를 아직 불러올 수 없어요.'
           : sentences(
-              `만 ${profile.age}세${profile.region ? `, ${shortRegion(profile.region)}` : ''}${profile.incomeBracket ? `, 소득 ${incomeLabel(profile.incomeBracket)}` : ''} 기준으로 찾았어요.`,
+              `만 ${profile.age}세${profile.region ? `, ${shortRegion(profile.region)}` : ''}${profile.incomeBracket ? `, 형편 ${incomeLabel(profile.incomeBracket)}` : ''} 기준으로 찾았어요.`,
               `받을 가능성이 높은 지원금은 ${count('LIKELY')}개, 확인이 필요한 지원금은 ${count('NEEDS_CHECK')}개예요.`,
               judged[0] && `첫 번째는 ${judged[0].it.serviceName}이에요.`,
-              !more && '조건 더 넣기를 누르면 성별, 세대주, 자녀 조건까지 맞춰 볼 수 있어요.',
+              !more && '조건 더 넣기를 누르면 성별, 집 대표인지, 자녀가 있는지까지 맞춰 볼 수 있어요.',
             ),
   )
 
@@ -79,11 +79,11 @@ export function BenefitFindPage() {
               type="button"
               aria-label="나이 한 살 줄이기"
               onClick={() => set('age', Math.max(1, (profile.age ?? 66) - 1))}
-              className="grid size-14 shrink-0 place-items-center rounded-full bg-sky-50 text-t28 font-bold text-brand"
+              className="grid size-12 shrink-0 place-items-center rounded-full bg-sky-50 text-t28 font-bold text-brand"
             >
               −
             </button>
-            <label className="flex flex-1 items-baseline justify-center gap-1">
+            <label className="flex min-w-0 flex-1 items-baseline justify-center gap-1">
               <input
                 type="number"
                 inputMode="numeric"
@@ -93,7 +93,7 @@ export function BenefitFindPage() {
                 placeholder="?"
                 onChange={(e) => set('age', e.target.value === '' ? null : Math.min(120, Math.max(1, Number(e.target.value))))}
                 aria-label="나이"
-                className="w-24 bg-transparent text-center text-t44 font-bold text-ink-strong outline-none placeholder:text-sky-200"
+                className="w-full max-w-24 min-w-0 bg-transparent text-center text-t44 font-bold text-ink-strong outline-none placeholder:text-sky-200"
               />
               <span className="text-t20 font-bold text-sub">세</span>
             </label>
@@ -101,7 +101,7 @@ export function BenefitFindPage() {
               type="button"
               aria-label="나이 한 살 늘리기"
               onClick={() => set('age', Math.min(120, (profile.age ?? 64) + 1))}
-              className="grid size-14 shrink-0 place-items-center rounded-full bg-sky-50 text-brand"
+              className="grid size-12 shrink-0 place-items-center rounded-full bg-sky-50 text-brand"
             >
               <Icon name="plus" size={28} />
             </button>
@@ -137,14 +137,14 @@ export function BenefitFindPage() {
           </select>
         </div>
         <div className="flex flex-col gap-2">
-          <span className="text-t16 font-bold text-ink">소득 구간</span>
-          <div className="grid grid-cols-3 gap-2">
+          <span className="text-t16 font-bold text-ink">집안 형편</span>
+          <div className="flex flex-wrap gap-2">
             {INCOME_BRACKETS.map((b) => (
               <Choice
                 key={b.key}
                 on={profile.incomeBracket === b.key}
                 onClick={() => set('incomeBracket', profile.incomeBracket === b.key ? null : b.key)}
-                className={senior ? '!px-2 !text-t16' : '!px-2 !text-t15'}
+                className={`grow basis-26 !px-2 ${senior ? '!text-t16' : '!text-t15'}`}
               >
                 {b.label}
               </Choice>
@@ -171,12 +171,12 @@ export function BenefitFindPage() {
             onClick={() => setMore(true)}
             className="flex h-14 items-center justify-center gap-2 rounded-[16px] bg-sky-50 text-t17 font-bold text-brand"
           >
-            <Icon name="plus" size={22} /> 조건 더 넣기 (성별·세대주·자녀)
+            <Icon name="plus" size={22} /> 조건 더 넣기 (성별·집 대표·자녀)
           </button>
         )}
         <p className="flex gap-1.5 text-t13 leading-relaxed text-mute">
           <Icon name="info" size={16} className="mt-0.5" />
-          넣은 조건은 이 기기에만 저장해요. 소득은 정확한 금액이 아니라 구간만 써요. 재산처럼 묻지 않는 기준이 있는 지원금은 ‘확인 필요’로 보여요.
+          넣은 내용은 이 휴대폰에만 남아요. 형편은 대략만 고르면 돼요. 버는 돈이나 재산을 정확히 묻지 않아서, 그런 기준이 있는 지원금은 ‘확인 필요’로 보여요.
         </p>
       </Card>
 
@@ -236,8 +236,8 @@ export function BenefitFindPage() {
             </div>
           )}
           <p className="px-1 text-t13 leading-relaxed text-mute">
-            {rec.data?.length ? `‘회원 맞춤’은 가입 때 넣은 나이·사는 곳·소득 구간으로 서버가 고른 ${rec.data.length}개예요. ` : ''}
-            최종 대상 여부는 담당 기관에서 정해요.
+            {rec.data?.length ? `‘회원 맞춤’은 가입할 때 넣은 나이·사는 곳·집안 형편으로 고른 ${rec.data.length}개예요. ` : ''}
+            정말 받을 수 있는지는 지원금을 주는 곳에서 정해요.
           </p>
         </>
       )}
@@ -299,11 +299,11 @@ export function BenefitInfoPage() {
     ? [
         ['누가 받나요', who],
         ['무엇을 받나요', it.content],
-        ['선정 기준', it.criteria],
+        ['뽑는 기준', it.criteria],
         ['신청 방법', it.applyMethod],
         ['신청 기한', it.deadline],
         ['필요한 서류', it.documents],
-        ['접수하는 곳', it.receptionAgency],
+        ['신청하는 곳', it.receptionAgency],
         ['문의', it.contact],
       ].filter(([, v]) => v)
     : []
@@ -412,7 +412,7 @@ function ConditionTable({ rows }) {
         )}
       </div>
       {rows.length === 0 ? (
-        <p className="pt-2 text-t16 leading-relaxed text-ink">따로 정해진 조건이 없어요. 자세한 기준은 담당 기관에 확인해 주세요.</p>
+        <p className="pt-2 text-t16 leading-relaxed text-ink">따로 정해진 조건이 없어요. 자세한 내용은 지원금을 주는 곳에 물어보세요.</p>
       ) : (
         <ul className="flex flex-col divide-y divide-sky-50">
           {rows.map((r) => {
@@ -438,7 +438,7 @@ function ConditionTable({ rows }) {
           <Icon name="user" size={20} /> 내 정보 넣고 다시 맞춰 보기
         </Link>
       )}
-      <p className="pt-2 text-t13 leading-relaxed text-mute">앱이 내 정보와 맞춰 본 결과예요. 최종 대상 여부는 담당 기관에서 정해요.</p>
+      <p className="pt-2 text-t13 leading-relaxed text-mute">내 정보와 맞춰 본 결과예요. 정말 받을 수 있는지는 지원금을 주는 곳에서 정해요.</p>
     </Card>
   )
 }

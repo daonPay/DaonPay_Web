@@ -121,7 +121,7 @@ function EligibleTab({ profile, list, items, likely, rec }) {
       <Empty
         icon="search"
         title="나이를 넣으면 찾아 드려요"
-        desc="나이, 사는 곳, 소득 구간으로 받을 수 있는 지원금을 골라 드려요."
+        desc="나이, 사는 곳, 집안 형편으로 받을 수 있는 지원금을 골라 드려요."
         action={
           <Button to="/welfare" icon="user" className="mt-1">
             내 정보 넣기
@@ -129,7 +129,7 @@ function EligibleTab({ profile, list, items, likely, rec }) {
         }
       />
     )
-  const basis = [`만 ${profile.age}세`, profile.region && shortRegion(profile.region), profile.incomeBracket && `소득 ${incomeLabel(profile.incomeBracket)}`]
+  const basis = [`만 ${profile.age}세`, profile.region && shortRegion(profile.region), profile.incomeBracket && `형편 ${incomeLabel(profile.incomeBracket)}`]
     .filter(Boolean)
     .join(' · ')
   return (
@@ -161,7 +161,7 @@ function EligibleTab({ profile, list, items, likely, rec }) {
         </>
       )}
       <p className="px-1 text-t13 leading-relaxed text-mute">
-        {rec.data?.length ? `‘회원 맞춤’은 가입 때 넣은 정보로 서버가 고른 ${rec.data.length}개예요. ` : ''}앱이 맞춰 본 결과예요. 최종 대상 여부는 담당 기관에서 정해요.
+        {rec.data?.length ? `‘회원 맞춤’은 가입할 때 넣은 정보로 고른 ${rec.data.length}개예요. ` : ''}내 정보와 맞춰 본 결과예요. 정말 받을 수 있는지는 지원금을 주는 곳에서 정해요.
       </p>
     </>
   )

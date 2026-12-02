@@ -1,4 +1,4 @@
-import { incomeLabel, incomeRank, shortRegion } from '../api/labels'
+import { incomeLabel, incomeRank, incomeRule, shortRegion } from '../api/labels'
 
 // 지원금(공공서비스 혜택) 자격 맞춰 보기 — 3값 판정
 //
@@ -35,9 +35,9 @@ export const MATCH = {
 }
 
 const HOUSEHOLD = {
-  MULTI_CHILD: { label: '자녀가 많은 가구', needs: 'hasChildren' },
-  SINGLE_PARENT: { label: '한부모·조손 가구', needs: 'hasChildren' },
-  SINGLE: { label: '혼자 사는 가구', needs: 'livesAlone' },
+  MULTI_CHILD: { label: '자녀가 많은 집', needs: 'hasChildren' },
+  SINGLE_PARENT: { label: '엄마나 아빠, 또는 할머니·할아버지 혼자 아이를 키우는 집', needs: 'hasChildren' },
+  SINGLE: { label: '혼자 사는 분', needs: 'livesAlone' },
 }
 
 export function evaluate(profile = {}, c = {}) {
@@ -64,10 +64,10 @@ export function evaluate(profile = {}, c = {}) {
 
   // 소득 구간 (서버와 같은 규칙: 내 구간이 사업의 최대 구간 이하)
   if (c.maxIncome) {
-    const label = `${incomeLabel(c.maxIncome)}까지`
-    if (!profile.incomeBracket) missing.push(`소득 구간 (${label})`)
-    else if (incomeRank(profile.incomeBracket) > incomeRank(c.maxIncome)) fail.push(`소득 구간이 맞지 않아요 (${label})`)
-    else ok.push(`소득 구간이 맞아요 (${label})`)
+    const label = incomeRule(c.maxIncome)
+    if (!profile.incomeBracket) missing.push(`집안 형편 (${label})`)
+    else if (incomeRank(profile.incomeBracket) > incomeRank(c.maxIncome)) fail.push(`집안 형편이 맞지 않아요 (${label})`)
+    else ok.push(`집안 형편이 맞아요 (${label})`)
   }
 
   // 성별 (둘 다 표시 = 제한 없음)
@@ -86,21 +86,21 @@ export function evaluate(profile = {}, c = {}) {
     const answers = hs.map((k) => profile[HOUSEHOLD[k].needs])
     if (answers.some((a) => a === true)) {
       // 자녀가 있다고 해도 '다자녀'·'한부모' 여부까지는 몰라서, 혼자 사는 가구만 바로 맞다고 봐요
-      if (hs.some((k) => k === 'SINGLE' && profile.livesAlone === true)) ok.push(`가구 조건이 맞아요 (${labels})`)
-      else missing.push(`가구 조건 (${labels})`)
-    } else if (answers.every((a) => a === false)) fail.push(`가구 조건이 맞지 않아요 (${labels})`)
-    else missing.push(`가구 조건 (${labels})`)
+      if (hs.some((k) => k === 'SINGLE' && profile.livesAlone === true)) ok.push(`함께 사는 가족 조건이 맞아요 (${labels})`)
+      else missing.push(`함께 사는 가족 (${labels})`)
+    } else if (answers.every((a) => a === false)) fail.push(`함께 사는 가족 조건이 맞지 않아요 (${labels})`)
+    else missing.push(`함께 사는 가족 (${labels})`)
   }
 
   // 세대주 (코드가 없고 선정기준 글에만 있어요)
   if (c.householderRequired) {
-    if (profile.householder === false) missing.push('세대주 조건 (선정기준에 세대주가 있어요)')
-    else if (profile.householder === true) ok.push('세대주예요')
-    else missing.push('세대주인지')
+    if (profile.householder === false) missing.push('집 대표만 받을 수 있을 수도 있어요')
+    else if (profile.householder === true) ok.push('집 대표예요')
+    else missing.push('집 대표인지')
   }
 
   // 소득·신분·그 밖의 글 기준은 앱에서 알 수 없어요
-  if (c.incomeLimited) missing.push('소득 기준')
+  if (c.incomeLimited) missing.push('버는 돈 기준')
   for (const s of c.statuses ?? []) missing.push(s)
   for (const t of c.textCriteria ?? []) missing.push(t)
 
@@ -146,8 +146,8 @@ export function conditionRows(profile = {}, c = {}) {
   if (c.maxIncome) {
     row(
       'income',
-      '소득 구간',
-      `‘${incomeLabel(c.maxIncome)}’까지`,
+      '집안 형편',
+      incomeRule(c.maxIncome),
       profile.incomeBracket ? incomeLabel(profile.incomeBracket) : null,
       !profile.incomeBracket ? 'missing' : incomeRank(profile.incomeBracket) > incomeRank(c.maxIncome) ? 'fail' : 'ok',
     )
@@ -162,17 +162,17 @@ export function conditionRows(profile = {}, c = {}) {
     const ok = hs.some((k) => k === 'SINGLE' && profile.livesAlone === true)
     row(
       'household',
-      '가구',
+      '함께 사는 가족',
       hs.map((k) => HOUSEHOLD[k].label).join(' 또는 '),
       profile.livesAlone === true ? '혼자 살아요' : profile.hasChildren === true ? '자녀가 있어요' : answers.every((a) => a === false) ? '해당 없음' : null,
       ok ? 'ok' : answers.length && answers.every((a) => a === false) ? 'fail' : 'missing',
     )
   }
   if (c.householderRequired) {
-    row('householder', '세대주', '세대주', profile.householder === true ? '세대주예요' : profile.householder === false ? '세대주가 아니에요' : null, profile.householder === true ? 'ok' : 'missing')
+    row('householder', '집 대표', '집 대표(주민등록에 올라 있는 대표)', profile.householder === true ? '집 대표예요' : profile.householder === false ? '집 대표가 아니에요' : null, profile.householder === true ? 'ok' : 'missing')
   }
-  if (c.incomeLimited) row('incomeLimited', '소득 기준', '정해진 소득 이하', null, 'missing')
-  for (const s of c.statuses ?? []) row(`status-${s}`, '대상', s, null, 'missing')
+  if (c.incomeLimited) row('incomeLimited', '버는 돈', '정해진 금액보다 적게 버는 집', null, 'missing')
+  for (const s of c.statuses ?? []) row(`status-${s}`, '받는 분', s, null, 'missing')
   for (const t of c.textCriteria ?? []) row(`text-${t}`, '그 밖의 기준', t, null, 'missing')
   return rows
 }

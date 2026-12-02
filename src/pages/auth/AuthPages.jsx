@@ -140,7 +140,7 @@ export function SignupPage() {
   const { notify } = useSettings()
   const { state } = useLocation()
   useScreenSpeech(
-    '회원가입 화면이에요. 이름, 이메일, 비밀번호를 차례로 적어 주세요. 비밀번호는 8자 이상이고, 한 번 더 똑같이 적어야 해요. 그 아래에서 나이, 사는 곳, 소득 구간을 골라 주세요. 받을 수 있는 지원금을 추천할 때 써요. 다 적으면 가입하고 시작하기 버튼을 눌러 주세요.',
+    '회원가입 화면이에요. 이름, 이메일, 비밀번호를 차례로 적어 주세요. 비밀번호는 8자 이상이고, 한 번 더 똑같이 적어야 해요. 그 아래에서 나이, 사는 곳, 집안 형편을 골라 주세요. 받을 수 있는 지원금을 추천할 때 써요. 다 적으면 가입하고 시작하기 버튼을 눌러 주세요.',
   )
   const setBenefit = useBenefitProfile((s) => s.setField)
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', age: '', region: '', incomeBracket: '' })
@@ -205,10 +205,14 @@ export function SignupPage() {
           <span className="text-t17 font-bold text-ink-strong">받을 수 있는 지원금을 찾아 드려요</span>
           <span className="text-t14 text-sub">정확한 금액이나 주소는 묻지 않아요.</span>
         </div>
-        <div className="grid grid-cols-[7rem_1fr] gap-3">
+        {/* 글씨를 키우면 칸이 모자라서 나이와 사는 곳이 두 줄로 나뉘어요 */}
+        <div className="flex flex-wrap gap-3">
+          <div className="w-28">
           <Field label="나이 (만)" error={form.age !== '' && !ageOk ? '0~130 사이' : ''}>
             <Input type="number" inputMode="numeric" min={0} max={130} value={form.age} onChange={set('age')} placeholder="예: 72" />
           </Field>
+          </div>
+          <div className="min-w-[11rem] flex-1">
           <Field label="사는 곳">
             <select value={form.region} onChange={set('region')} className={`${inputCls} select-arrow`} aria-label="사는 곳">
               <option value="">골라 주세요</option>
@@ -219,12 +223,13 @@ export function SignupPage() {
               ))}
             </select>
           </Field>
+          </div>
         </div>
         <div className="flex flex-col gap-2">
-          <span className="text-t15 font-bold text-ink">소득 구간</span>
-          <div className="grid grid-cols-3 gap-2">
+          <span className="text-t15 font-bold text-ink">집안 형편</span>
+          <div className="flex flex-wrap gap-2">
             {INCOME_BRACKETS.map((b) => (
-              <Choice key={b.key} on={form.incomeBracket === b.key} onClick={() => setForm((f) => ({ ...f, incomeBracket: b.key }))} className="!px-2 !text-t15">
+              <Choice key={b.key} on={form.incomeBracket === b.key} onClick={() => setForm((f) => ({ ...f, incomeBracket: b.key }))} className="grow basis-26 !px-2 !text-t15">
                 {b.label}
               </Choice>
             ))}

@@ -287,7 +287,7 @@ export function GrantCard({ g, unknown = false, link }) {
       {!unknown && (
         <InfoRows
           rows={[
-            ['지급 기관', g.organization],
+            ['주는 곳', g.organization],
             ['받은 날', g.grantedAt && date(g.grantedAt)],
             ['사용 기한', g.expiresAt && `${date(g.expiresAt)}까지`],
           ]}
