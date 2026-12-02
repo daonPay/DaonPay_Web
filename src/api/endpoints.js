@@ -88,6 +88,16 @@ export const adminApi = {
 
 // ── 가게 단말기 (사람 로그인 대신 단말기 코드·비밀키로 인증) ──
 const terminalHeaders = ({ code, secret }) => ({ 'X-Terminal-Code': code, 'X-Terminal-Secret': secret })
+// 자동 운영: 정부 공공데이터를 서버가 정해진 시간마다 받아 와서 사용처·대피소·재난·지원금을 채워요 (요청서: docs/자동운영API_요청서.md)
+// job: PLACES(상가정보 → 약국·편의점·마트) | SHELTERS(민방위 대피시설) | DISASTERS(긴급재난문자 → AI 제안) | PROGRAMS(공공서비스 혜택 → 지원금)
+export const automationApi = {
+  jobs: () => http.get('/admin/automation'), // [{ job, enabled, schedule, regions, autoApply, lastRunAt, lastResult, lastError, totalManaged }]
+  update: (job, body) => http.patch(`/admin/automation/${job}`, body), // { enabled?, regions?, autoApply? }
+  run: (job) => http.post(`/admin/automation/${job}/run`), // → { runAt, added, updated, closed, skipped, failed, message }
+  logs: (job, page = 0, size = 10) => http.get(`/admin/automation/${job}/logs`, { query: { page, size } }),
+  alerts: (page = 0, size = 10) => http.get('/admin/disaster-alerts', { query: { page, size } }), // 감지한 재난문자와 자동 조치
+}
+
 export const terminalApi = {
   authenticate: (code, secret) => http.post('/terminals/authenticate', { terminalCode: code, secret }, { auth: false }),
   // 손님 QR로 결제 → 승인되면 서버가 그 금액만큼 손님 지원금에서 빼요.

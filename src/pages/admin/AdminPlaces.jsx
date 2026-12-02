@@ -167,6 +167,10 @@ function PlaceTr({ p, onChanged }) {
         <Link to={`/admin/places/${p.placeId}`} className="font-bold text-ink-strong hover:text-brand">
           {p.placeName}
         </Link>
+        {/* 자동 운영으로 들어온 곳 (서버가 source를 주면 보여요) */}
+        {p.source && p.source !== 'MANUAL' && (
+          <span className="ml-1.5 rounded-full bg-ok-soft px-2 py-0.5 align-middle text-t12 font-bold text-ok">자동</span>
+        )}
         <div className="text-t13 text-sub">{p.address}</div>
       </td>
       <td className="px-4 py-3 whitespace-nowrap">

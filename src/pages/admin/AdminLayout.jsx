@@ -8,6 +8,7 @@ import { Button, Card, IconBox } from '../../components/ui/kit'
 
 const MENU = [
   { to: '/admin', label: '한눈에 보기', icon: 'home', end: true },
+  { to: '/admin/auto', label: '자동 운영', icon: 'refresh' },
   { to: '/admin/setup', label: '시연 준비', icon: 'magic' },
   { to: '/admin/places', label: '사용처 관리', icon: 'store' },
   { to: '/admin/import', label: '실제 장소 가져오기', icon: 'pin' },

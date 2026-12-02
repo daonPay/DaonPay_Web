@@ -51,6 +51,17 @@ export default function AdminHome() {
         ))}
       </div>
 
+      <Link to="/admin/auto" className="group">
+        <Card className="flex flex-wrap items-center gap-4 p-5 transition-transform group-hover:-translate-y-0.5">
+          <IconBox name="refresh" tone="ok" size="lg" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-t18 font-bold text-ink-strong">자동 운영</span>
+            <span className="text-t14 text-sub">정부 공공데이터로 사용처·대피소·재난 대응·지원금을 자동으로 채워요.</span>
+          </div>
+          <Icon name="chevronRight" size={24} className="text-sky-400" />
+        </Card>
+      </Link>
+
       <Link to="/admin/setup" className="group">
         <Card className="flex flex-wrap items-center gap-4 bg-gradient-to-r from-brand to-sky-400 p-5 text-white transition-transform group-hover:-translate-y-0.5">
           <span className="grid size-12 place-items-center rounded-[16px] bg-white/20">

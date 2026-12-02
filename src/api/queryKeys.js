@@ -19,6 +19,9 @@ export const qk = {
   proposals: (status) => ['admin', 'proposals', status || 'ALL'],
   proposalAudits: (id) => ['admin', 'proposals', 'audits', String(id)],
   terminals: ['admin', 'terminals'],
+  automation: ['admin', 'automation'],
+  automationLogs: (job) => ['admin', 'automation', 'logs', job],
+  disasterAlerts: ['admin', 'disaster-alerts'],
 
   paymentRequest: (code) => ['payments', String(code)],
   notifications: (filter = {}) => ['notifications', filter],
