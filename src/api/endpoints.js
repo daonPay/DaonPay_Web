@@ -98,6 +98,21 @@ export const automationApi = {
   alerts: (page = 0, size = 10) => http.get('/admin/disaster-alerts', { query: { page, size } }), // 감지한 재난문자와 자동 조치
 }
 
+// AI 분석 (Spring이 내부 FastAPI 모델로 넘겨요. 프론트는 Spring만 불러요)
+//   피해 등급 판별(XGBoost): 서버 main에 있어요 → POST /ai/damage/analyze (JSON) · /ai/damage/risk/analyze (사진 포함, multipart)
+//   위성 산불 분석(U-Net): FastAPI에만 있어요. Spring 프록시 요청 중 (요청서: docs/위성분석API_요청서.md)
+export const aiApi = {
+  damage: (body) => http.post('/ai/damage/analyze', body),
+  damageWithPhotos: (body, photos) => {
+    const form = new FormData()
+    Object.entries(body).forEach(([k, v]) => v !== null && v !== undefined && v !== '' && form.append(k, String(v)))
+    for (const f of photos) form.append('photos', f)
+    return http.post('/ai/damage/risk/analyze', form)
+  },
+  burnSamples: () => http.get('/ai/satellite/samples'), // → [{ sampleId, name, region, district, date }]
+  burn: (body) => http.post('/ai/satellite/burn/analyze', body), // { sampleId } 또는 { region, district, date }
+}
+
 export const terminalApi = {
   authenticate: (code, secret) => http.post('/terminals/authenticate', { terminalCode: code, secret }, { auth: false }),
   // 손님 QR로 결제 → 승인되면 서버가 그 금액만큼 손님 지원금에서 빼요.

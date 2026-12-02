@@ -119,7 +119,9 @@ function toQuery(query) {
 
 export async function request(method, path, { query, body, auth = true, signal, headers: extra } = {}) {
   const headers = { Accept: 'application/json', ...extra }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // 사진 같은 파일(FormData)은 브라우저가 Content-Type(multipart 경계 포함)을 직접 붙여요
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   const token = tokenStore.get()
   if (auth && token) headers.Authorization = `Bearer ${token}`
 
@@ -128,7 +130,7 @@ export async function request(method, path, { query, body, auth = true, signal, 
     res = await fetch(`${API_BASE}${path}${toQuery(query)}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       signal,
     })
   } catch (e) {

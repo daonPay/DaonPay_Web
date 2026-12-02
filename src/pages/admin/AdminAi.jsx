@@ -1,0 +1,486 @@
+import { useState } from 'react'
+import { aiApi } from '../../api/endpoints'
+import { useApi } from '../../api/hooks'
+import { DAMAGE_CHOICES, REGIONS, disasterType, shortRegion } from '../../api/labels'
+import { useSettings } from '../../context/settings'
+import Icon from '../../components/ui/Icon'
+import { Button, Card, Choice, Field, IconBox, Input, Pill, inputCls } from '../../components/ui/kit'
+import { AdminTitle } from './adminUi'
+
+// AI 피해 분석 (관리자)
+//   ① 피해 등급 판별 — 피해 신고 내용으로 XGBoost 모델이 피해 등급을 매겨요. 서버(Spring → FastAPI) 연결 완료.
+//   ② 위성 산불 분석 — Sentinel-2 위성 영상(5개 밴드, 32×32)으로 U-Net 모델이 불탄 곳을 찾아요.
+//      모델은 FastAPI에 붙었고, Spring 프록시를 요청했어요 (docs/위성분석API_요청서.md).
+//      프록시가 생기기 전에는 '예시 결과'로 화면 흐름을 보여 줘요.
+// 두 모델의 응답 모양이 아직 정해지지 않아서, 아는 이름(grade·score 등)은 크게 보여 주고 나머지는 표로 그대로 보여 줘요.
+const TABS = [
+  { key: 'damage', label: '피해 등급 판별', icon: 'alert' },
+  { key: 'burn', label: '위성 산불 분석', icon: 'fire' },
+]
+
+const notReadyErr = (e) => e && (e.status === 404 || e.status === 405 || e.status >= 500 || e.status === 0)
+
+export default function AdminAi() {
+  const [tab, setTab] = useState('damage')
+  return (
+    <>
+      <AdminTitle title="AI 피해 분석" desc="피해 신고와 위성 영상을 AI 모델로 분석해, 누구에게 얼마나 빨리 지원할지 정하는 걸 도와요." />
+      <div className="flex gap-2" role="tablist">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => setTab(t.key)}
+            className={`flex h-12 items-center gap-2 rounded-[14px] px-5 text-t16 font-bold ${tab === t.key ? 'bg-brand text-white' : 'bg-white text-sub ring-1 ring-sky-100 hover:bg-sky-50'}`}
+          >
+            <Icon name={t.icon} size={20} />
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'damage' ? <DamageTab /> : <BurnTab />}
+    </>
+  )
+}
+
+// ── ① 피해 등급 판별 ─────────────────────────────
+const EMPTY = {
+  disasterType: 'FLOOD',
+  region: '대구광역시',
+  district: '',
+  floodHeightCm: '',
+  estimatedDamageAmount: '',
+  householdSize: 1,
+  homeUninhabitable: false,
+  urgentEvacuation: false,
+  incomeEligible: false,
+  duplicateSupport: false,
+  reportText: '',
+}
+const FLAGS = [
+  ['homeUninhabitable', '집에서 지낼 수 없어요'],
+  ['urgentEvacuation', '급히 대피해야 해요'],
+  ['incomeEligible', '형편이 어려운 집이에요'],
+  ['duplicateSupport', '다른 지원을 이미 받았어요'],
+]
+
+function DamageTab() {
+  const { notify } = useSettings()
+  const [form, setForm] = useState(EMPTY)
+  const [photos, setPhotos] = useState([])
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState(null)
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    // 서버 검증: 숫자는 0 이상, 가구원 1~30. 빈 칸은 보내지 않아요(서버가 0·미상으로 채워요)
+    const num = (v) => (v === '' ? null : Number(v))
+    const body = {
+      ...form,
+      district: form.district.trim() || null,
+      floodHeightCm: form.disasterType === 'FLOOD' || form.disasterType === 'HEAVY_RAIN' ? num(form.floodHeightCm) : null,
+      estimatedDamageAmount: form.estimatedDamageAmount === '' ? null : Number(form.estimatedDamageAmount) * 10000,
+      householdSize: Number(form.householdSize) || 1,
+    }
+    try {
+      const res = photos.length ? await aiApi.damageWithPhotos(body, photos) : await aiApi.damage(body)
+      setResult(res)
+      notify('AI 분석이 끝났어요.')
+    } catch (err) {
+      setError(err)
+      setResult(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-2">
+      <Card as="form" onSubmit={submit} className="flex flex-col gap-5 p-6">
+        <h2 className="text-t20 font-bold text-ink-strong">피해 신고 내용</h2>
+        <div className="flex flex-col gap-2">
+          <span className="text-t15 font-bold text-ink">재난 종류</span>
+          <div className="flex flex-wrap gap-2">
+            {DAMAGE_CHOICES.map((k) => (
+              <Choice key={k} on={form.disasterType === k} onClick={() => set('disasterType', k)} icon={disasterType(k).icon} className="!px-3 !py-2 !text-t15 ring-1 ring-sky-100">
+                {disasterType(k).label}
+              </Choice>
+            ))}
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="시·도">
+            <select value={form.region} onChange={(e) => set('region', e.target.value)} className={`${inputCls} select-arrow`}>
+              {REGIONS.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="시·군·구 (선택)">
+            <Input value={form.district} onChange={(e) => set('district', e.target.value)} placeholder="예: 달성군" maxLength={100} />
+          </Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {(form.disasterType === 'FLOOD' || form.disasterType === 'HEAVY_RAIN') && (
+            <Field label="물이 찬 높이 (cm)">
+              <Input type="number" min={0} value={form.floodHeightCm} onChange={(e) => set('floodHeightCm', e.target.value)} placeholder="예: 80" />
+            </Field>
+          )}
+          <Field label="피해 금액 (만원)">
+            <Input type="number" min={0} value={form.estimatedDamageAmount} onChange={(e) => set('estimatedDamageAmount', e.target.value)} placeholder="예: 500" />
+          </Field>
+          <Field label="함께 사는 가족 (명)">
+            <Input type="number" min={1} max={30} value={form.householdSize} onChange={(e) => set('householdSize', e.target.value)} />
+          </Field>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {FLAGS.map(([k, label]) => (
+            <Choice key={k} on={form[k]} onClick={() => set(k, !form[k])} icon={form[k] ? 'check' : 'plus'} className="!justify-start !text-t15 ring-1 ring-sky-100">
+              {label}
+            </Choice>
+          ))}
+        </div>
+        <Field label="신고 내용 (선택)">
+          <textarea
+            value={form.reportText}
+            onChange={(e) => set('reportText', e.target.value)}
+            maxLength={5000}
+            rows={3}
+            placeholder="예: 새벽에 물이 무릎까지 차서 1층 가전이 모두 잠겼어요."
+            className={`${inputCls} h-auto py-3 leading-relaxed`}
+          />
+        </Field>
+        <Field label="피해 사진 (선택)" hint="사진을 넣으면 사진까지 함께 분석해요.">
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={(e) => setPhotos([...e.target.files].slice(0, 5))}
+            className="text-t15 text-sub file:mr-3 file:rounded-[12px] file:border-0 file:bg-sky-50 file:px-4 file:py-2.5 file:font-bold file:text-brand"
+          />
+        </Field>
+        <Button type="submit" icon="magic" loading={busy}>
+          AI로 피해 등급 보기
+        </Button>
+      </Card>
+
+      <div className="flex flex-col gap-4">
+        {error ? (
+          <ErrorCard error={error} what="피해 등급 판별" />
+        ) : result ? (
+          <ResultCard data={result} />
+        ) : (
+          <Card className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+            <IconBox name="magic" tone="brand" size="lg" />
+            <p className="text-t17 font-bold text-ink">신고 내용을 넣고 분석해 보세요</p>
+            <p className="text-t15 text-sub">재난 종류, 지역, 피해 정도로 AI가 피해 등급과 지원 우선순위를 매겨요.</p>
+          </Card>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── ② 위성 산불 분석 ─────────────────────────────
+function BurnTab() {
+  const { notify } = useSettings()
+  const samples = useApi(['ai', 'satellite', 'samples'], () => aiApi.burnSamples())
+  const [mode, setMode] = useState('sample') // 'sample' | 'area'
+  const [sampleId, setSampleId] = useState('')
+  const [area, setArea] = useState({ region: '경상북도', district: '의성군', date: new Date().toISOString().slice(0, 10) })
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState(null)
+  const notReady = notReadyErr(samples.error)
+  const list = Array.isArray(samples.data) ? samples.data : (samples.data?.content ?? [])
+
+  const run = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const body = mode === 'sample' ? { sampleId: sampleId || list[0]?.sampleId } : { region: area.region, district: area.district.trim() || null, date: area.date }
+      setResult(await aiApi.burn(body))
+      notify('위성 분석이 끝났어요.')
+    } catch (err) {
+      setError(err)
+      setResult(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const demo = () => {
+    setError(null)
+    setResult(demoBurn(mode === 'area' ? `${shortRegion(area.region)} ${area.district}`.trim() : '시연용 예시 영상'))
+    notify('예시 결과를 보여 드려요. 서버가 준비되면 실제 분석 결과가 나와요.')
+  }
+
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-2">
+      <Card className="flex flex-col gap-5 p-6">
+        <h2 className="text-t20 font-bold text-ink-strong">분석할 위성 영상</h2>
+        {notReady && (
+          <p className="flex gap-2 rounded-[14px] bg-warn-soft px-4 py-3 text-t14 leading-relaxed text-ink">
+            <Icon name="info" size={18} className="mt-0.5 shrink-0 text-warn" />
+            위성 모델은 AI 서버(FastAPI)에 연결됐고, 앱 서버(Spring)에 넘겨주는 길을 요청했어요. 그 전에는 ‘예시 결과 보기’로 화면을 확인할 수 있어요.
+          </p>
+        )}
+        <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-sky-50 p-1">
+          {[
+            ['sample', '준비된 영상 고르기'],
+            ['area', '지역·날짜로 찾기'],
+          ].map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setMode(k)}
+              className={`h-11 rounded-[12px] text-t15 font-bold ${mode === k ? 'bg-white text-ink-strong shadow-sm' : 'text-sub'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {mode === 'sample' ? (
+          <Field label="시연용 영상" hint="서버에 넣어 둔 Sentinel-2 영상(32×32, 5개 밴드) 중에서 골라요.">
+            <select value={sampleId} onChange={(e) => setSampleId(e.target.value)} className={`${inputCls} select-arrow`} disabled={!list.length}>
+              {!list.length && <option value="">{samples.loading ? '불러오는 중…' : '아직 준비된 영상이 없어요'}</option>}
+              {list.map((s) => (
+                <option key={s.sampleId} value={s.sampleId}>
+                  {[s.name, s.region && shortRegion(s.region), s.district, s.date].filter(Boolean).join(' · ')}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="시·도">
+              <select value={area.region} onChange={(e) => setArea((a) => ({ ...a, region: e.target.value }))} className={`${inputCls} select-arrow`}>
+                {REGIONS.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="시·군·구">
+              <Input value={area.district} onChange={(e) => setArea((a) => ({ ...a, district: e.target.value }))} placeholder="예: 의성군" />
+            </Field>
+            <Field label="날짜">
+              <Input type="date" value={area.date} onChange={(e) => setArea((a) => ({ ...a, date: e.target.value }))} />
+            </Field>
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <Button icon="fire" loading={busy} onClick={run} disabled={notReady || (mode === 'sample' && !list.length)} className="flex-1">
+            AI로 불탄 곳 찾기
+          </Button>
+          <Button variant="sky" icon="magic" onClick={demo} className="flex-1">
+            예시 결과 보기
+          </Button>
+        </div>
+        <p className="text-t13 leading-relaxed text-mute">
+          모델: U-Net · 입력: Sentinel-2 위성 B02·B03·B04·B8A·B12 밴드 (32×32 칸, 한 칸 약 20m) · 결과: 칸마다 불탄 정도
+        </p>
+      </Card>
+
+      <div className="flex flex-col gap-4">
+        {error ? (
+          <ErrorCard error={error} what="위성 산불 분석" onDemo={demo} />
+        ) : result ? (
+          <BurnResult data={result} />
+        ) : (
+          <Card className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+            <IconBox name="fire" tone="point" size="lg" />
+            <p className="text-t17 font-bold text-ink">위성 영상을 골라 분석해 보세요</p>
+            <p className="text-t15 text-sub">불탄 땅의 넓이와 비율을 지도처럼 보여 드려요.</p>
+          </Card>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── 결과 보여 주기 ─────────────────────────────
+// 서버(FastAPI)가 snake_case·camelCase 어느 쪽으로 줘도 읽어요
+const pick = (o, ...keys) => {
+  for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null) return o[k]
+  return undefined
+}
+const GRADE_TONE = (g) => {
+  const s = String(g ?? '').toUpperCase()
+  if (/^(1|A|HIGH|SEVERE|CRITICAL|심각|높음|상|매우)/.test(s) || s.includes('HIGH') || s.includes('심각')) return 'danger'
+  if (/^(2|B|MEDIUM|MODERATE|보통|중)/.test(s) || s.includes('MID')) return 'warn'
+  return 'ok'
+}
+const pct = (v) => (v == null ? null : `${Math.round((Number(v) <= 1 ? Number(v) * 100 : Number(v)) * 10) / 10}%`)
+const show = (v) => (typeof v === 'number' ? v.toLocaleString('ko-KR') : typeof v === 'boolean' ? (v ? '예' : '아니요') : Array.isArray(v) ? v.join(', ') : typeof v === 'object' && v ? JSON.stringify(v) : String(v ?? ''))
+
+function ResultCard({ data }) {
+  const grade = pick(data, 'grade', 'damage_grade', 'damageGrade', 'level', 'risk_level', 'riskLevel', 'label', 'prediction')
+  const score = pick(data, 'score', 'risk_score', 'riskScore', 'probability', 'confidence')
+  const priority = pick(data, 'priority', 'support_priority', 'supportPriority')
+  const amount = pick(data, 'recommended_amount', 'recommendedAmount', 'support_amount', 'supportAmount')
+  const reasons = pick(data, 'reasons', 'explanation', 'explanations', 'factors', 'top_features')
+  const message = pick(data, 'message', 'summary', 'recommendation', 'comment')
+  const shown = new Set(['grade', 'damage_grade', 'damageGrade', 'level', 'risk_level', 'riskLevel', 'label', 'prediction', 'score', 'risk_score', 'riskScore', 'probability', 'confidence', 'priority', 'support_priority', 'supportPriority', 'recommended_amount', 'recommendedAmount', 'support_amount', 'supportAmount', 'reasons', 'explanation', 'explanations', 'factors', 'top_features', 'message', 'summary', 'recommendation', 'comment'])
+  const rest = typeof data === 'object' && data ? Object.entries(data).filter(([k]) => !shown.has(k)) : []
+  return (
+    <Card className="flex flex-col gap-4 p-6">
+      <div className="flex items-center gap-2">
+        <IconBox name="magic" tone="brand" />
+        <h2 className="text-t20 font-bold text-ink-strong">AI 분석 결과</h2>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {grade !== undefined && <Stat label="피해 등급" value={show(grade)} tone={GRADE_TONE(grade)} />}
+        {score !== undefined && <Stat label="위험 점수" value={Number(score) <= 1 ? pct(score) : show(score)} />}
+        {priority !== undefined && <Stat label="지원 우선순위" value={show(priority)} />}
+        {amount !== undefined && <Stat label="추천 지원 금액" value={`${show(amount)}원`} />}
+      </div>
+      {message && <p className="rounded-[14px] bg-sky-50 px-4 py-3 text-t15 leading-relaxed text-ink">{show(message)}</p>}
+      {reasons && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-t14 font-bold text-sub">이렇게 판단했어요</span>
+          <ul className="flex flex-col gap-1 text-t15 text-ink">
+            {(Array.isArray(reasons) ? reasons : [reasons]).map((r, i) => (
+              <li key={i} className="flex gap-2">
+                <Icon name="check" size={18} className="mt-0.5 shrink-0 text-ok" />
+                {show(r)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {rest.length > 0 && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-[14px] bg-surface px-4 py-3 text-t14">
+          {rest.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="font-bold text-sub">{k}</dt>
+              <dd className="break-all text-ink">{show(v)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <p className="text-t13 text-mute">AI가 낸 참고 결과예요. 최종 지원 결정은 담당자가 확인해서 정해요.</p>
+    </Card>
+  )
+}
+
+function BurnResult({ data }) {
+  const mask = pick(data, 'mask', 'burn_mask', 'burnMask', 'probabilities', 'prob_map')
+  const grid = Array.isArray(mask) && Array.isArray(mask[0]) ? mask : null
+  const cells = grid ? grid.flat().map(Number) : []
+  const threshold = Number(pick(data, 'threshold') ?? 0.5)
+  const burned = pick(data, 'burned_pixels', 'burnedPixels') ?? (grid ? cells.filter((v) => v >= threshold).length : undefined)
+  const total = pick(data, 'total_pixels', 'totalPixels') ?? (grid ? cells.length : undefined)
+  const ratio = pick(data, 'burn_ratio', 'burnRatio', 'burned_ratio') ?? (burned != null && total ? burned / total : undefined)
+  const areaHa = pick(data, 'burned_area_ha', 'burnedAreaHa', 'area_ha', 'areaHa') ?? (burned != null ? (burned * 400) / 10000 : undefined) // 한 칸 20m×20m
+  const severity = pick(data, 'severity', 'grade', 'level') ?? (ratio == null ? undefined : ratio >= 0.3 ? '심각' : ratio >= 0.1 ? '보통' : '낮음')
+  const image = pick(data, 'mask_png', 'maskPng', 'overlay_png', 'image')
+  const where = pick(data, 'place', 'location', 'region')
+  const demoMode = data?.__demo
+
+  return (
+    <Card className="flex flex-col gap-4 p-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <IconBox name="fire" tone="point" />
+        <h2 className="text-t20 font-bold text-ink-strong">위성 분석 결과</h2>
+        {demoMode && <Pill tone="warn">예시 결과</Pill>}
+        {where && <span className="text-t14 text-sub">{show(where)}</span>}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {severity !== undefined && <Stat label="피해 정도" value={show(severity)} tone={GRADE_TONE(severity === '심각' ? 'HIGH' : severity === '보통' ? 'MEDIUM' : severity)} />}
+        {ratio !== undefined && <Stat label="불탄 비율" value={pct(ratio)} />}
+        {areaHa !== undefined && <Stat label="불탄 넓이" value={`약 ${Math.round(Number(areaHa) * 10) / 10}ha`} />}
+      </div>
+      {grid ? (
+        <div className="flex flex-col gap-2">
+          <div
+            className="grid aspect-square w-full max-w-[420px] self-center overflow-hidden rounded-[14px] ring-1 ring-sky-100"
+            style={{ gridTemplateColumns: `repeat(${grid[0].length}, 1fr)` }}
+            role="img"
+            aria-label={`불탄 곳 지도, ${grid.length}×${grid[0].length} 칸 중 ${burned}칸`}
+          >
+            {cells.map((v, i) => (
+              <span key={i} style={{ background: v >= threshold ? `rgba(220, 38, 38, ${0.45 + 0.55 * Math.min(1, v)})` : `rgba(34, 139, 84, ${0.12 + 0.25 * (1 - v)})` }} />
+            ))}
+          </div>
+          <p className="flex flex-wrap items-center justify-center gap-4 text-t13 text-sub">
+            <span className="flex items-center gap-1.5">
+              <span className="size-3 rounded-sm bg-[rgb(220,38,38)]" /> 불탄 곳
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="size-3 rounded-sm bg-[rgba(34,139,84,0.3)]" /> 그대로인 곳
+            </span>
+            <span>한 칸 ≈ 20m × 20m</span>
+          </p>
+        </div>
+      ) : (
+        image && <img src={String(image).startsWith('data:') ? image : `data:image/png;base64,${image}`} alt="불탄 곳 지도" className="max-w-[420px] self-center rounded-[14px]" />
+      )}
+      {!grid && !image && <ResultCard data={data} />}
+      <p className="text-t13 text-mute">AI가 낸 참고 결과예요. 피해 지역 지원금을 정할 때 현장 확인과 함께 써 주세요.</p>
+    </Card>
+  )
+}
+
+function Stat({ label, value, tone }) {
+  const color = tone === 'danger' ? 'text-danger' : tone === 'warn' ? 'text-warn' : tone === 'ok' ? 'text-ok' : 'text-ink-strong'
+  return (
+    <div className="flex flex-col gap-0.5 rounded-[16px] bg-sky-50/70 px-4 py-3">
+      <span className="text-t14 text-sub">{label}</span>
+      <span className={`text-t24 leading-tight font-bold ${color}`}>{value}</span>
+    </div>
+  )
+}
+
+function ErrorCard({ error, what, onDemo }) {
+  const notReady = notReadyErr(error)
+  return (
+    <Card className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+      <IconBox name={notReady ? 'clock' : 'alert'} tone={notReady ? 'warn' : 'danger'} size="lg" />
+      <p className="text-t17 font-bold text-ink">{notReady ? `${what} 서버를 준비하고 있어요` : `${what}을 하지 못했어요`}</p>
+      <p className="text-t15 text-sub">
+        {notReady
+          ? error.status >= 500
+            ? 'AI 서버(FastAPI)가 꺼져 있거나 응답하지 않아요. 서버 담당자에게 확인해 주세요.'
+            : '앱 서버에 이 기능이 아직 없어요. (요청서: docs/위성분석API_요청서.md)'
+          : error.status === 400
+            ? `입력값을 확인해 주세요. ${error.message ?? ''}`
+            : error.message}
+      </p>
+      {onDemo && (
+        <Button variant="sky" size="md" icon="magic" onClick={onDemo}>
+          예시 결과 보기
+        </Button>
+      )}
+    </Card>
+  )
+}
+
+// 예시 결과: 32×32 칸에 산불이 번진 모양(타원 두 개 + 가장자리 흐림)을 만들어요. 같은 지역이면 같은 모양이 나와요.
+function demoBurn(where) {
+  let seed = [...where].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7)
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32)
+  const blobs = [
+    { x: 10 + rnd() * 8, y: 10 + rnd() * 8, rx: 6 + rnd() * 4, ry: 4 + rnd() * 4 },
+    { x: 18 + rnd() * 6, y: 16 + rnd() * 8, rx: 4 + rnd() * 3, ry: 5 + rnd() * 3 },
+  ]
+  const mask = Array.from({ length: 32 }, (_, y) =>
+    Array.from({ length: 32 }, (_, x) => {
+      const d = Math.min(...blobs.map((b) => Math.hypot((x - b.x) / b.rx, (y - b.y) / b.ry)))
+      const v = 1.15 - d * 0.6 + (rnd() - 0.5) * 0.25
+      return Math.round(Math.max(0, Math.min(1, v)) * 100) / 100
+    }),
+  )
+  return { __demo: true, place: where, mask, threshold: 0.5 }
+}
