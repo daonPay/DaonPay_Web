@@ -4,7 +4,9 @@ import { useAuth } from '../../auth/auth'
 import { sentences, useScreenSpeech, useSettings } from '../../context/settings'
 import Icon from '../../components/ui/Icon'
 import Logo from '../../components/ui/Logo'
-import { Button, Field, Input } from '../../components/ui/kit'
+import { Button, Choice, Field, Input, inputCls } from '../../components/ui/kit'
+import { INCOME_BRACKETS, REGIONS } from '../../api/labels'
+import { useBenefitProfile } from '../../lib/benefitProfile'
 
 // 로그인 · 회원가입 화면 틀: 아래 탭 없이 한 가지 일에만 집중해요.
 function AuthShell({ title, desc, children }) {
@@ -137,8 +139,11 @@ export function SignupPage() {
   const { signup, finishAuth } = useAuth()
   const { notify } = useSettings()
   const { state } = useLocation()
-  useScreenSpeech('회원가입 화면이에요. 이름, 이메일, 비밀번호를 차례로 적어 주세요. 비밀번호는 8자 이상이고, 한 번 더 똑같이 적어야 해요. 다 적으면 가입하고 시작하기 버튼을 눌러 주세요.')
-  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
+  useScreenSpeech(
+    '회원가입 화면이에요. 이름, 이메일, 비밀번호를 차례로 적어 주세요. 비밀번호는 8자 이상이고, 한 번 더 똑같이 적어야 해요. 그 아래에서 나이, 사는 곳, 소득 구간을 골라 주세요. 받을 수 있는 지원금을 추천할 때 써요. 다 적으면 가입하고 시작하기 버튼을 눌러 주세요.',
+  )
+  const setBenefit = useBenefitProfile((s) => s.setField)
+  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', age: '', region: '', incomeBracket: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
@@ -147,7 +152,9 @@ export function SignupPage() {
   const emailOk = /.+@.+\..+/.test(form.email.trim())
   const pwOk = form.password.length >= 8
   const sameOk = form.confirm.length > 0 && form.confirm === form.password
-  const ready = form.name.trim() && emailOk && pwOk && sameOk
+  const ageNum = Number(form.age)
+  const ageOk = form.age !== '' && Number.isInteger(ageNum) && ageNum >= 0 && ageNum <= 130
+  const ready = form.name.trim() && emailOk && pwOk && sameOk && ageOk && form.region && form.incomeBracket
 
   const submit = async (e) => {
     e.preventDefault()
@@ -155,7 +162,19 @@ export function SignupPage() {
     setBusy(true)
     setError('')
     try {
-      const who = await signup({ name: form.name.trim(), email: form.email.trim(), password: form.password })
+      // 서버 규칙: 나이(0~130), 사는 곳, 소득 구간은 꼭 넣어야 해요 (지원사업 맞춤 추천에 써요)
+      const who = await signup({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        age: ageNum,
+        region: form.region,
+        incomeBracket: form.incomeBracket,
+      })
+      // 지원금 찾기 화면에서도 같은 조건으로 바로 보이게
+      setBenefit('age', ageNum)
+      setBenefit('region', form.region)
+      setBenefit('incomeBracket', form.incomeBracket)
       notify(`${form.name.trim()}님, 환영해요!`)
       finishAuth(state?.from, who)
     } catch (err) {
@@ -165,7 +184,7 @@ export function SignupPage() {
   }
 
   return (
-    <AuthShell title="회원가입" desc="세 가지만 적으면 끝나요.">
+    <AuthShell title="회원가입" desc="이름·이메일·비밀번호와, 지원금 추천에 쓸 세 가지만 적으면 끝나요.">
       <form className="flex flex-col gap-5" onSubmit={submit}>
         <Field label="이름">
           <Input value={form.name} onChange={set('name')} placeholder="홍길동" autoComplete="name" maxLength={50} />
@@ -182,6 +201,36 @@ export function SignupPage() {
         <Field label="비밀번호 확인" error={form.confirm && !sameOk ? '비밀번호가 서로 달라요.' : ''}>
           <PasswordInput value={form.confirm} onChange={set('confirm')} autoComplete="new-password" placeholder="한 번 더 입력" />
         </Field>
+        <div className="flex flex-col gap-1 border-t border-sky-100 pt-5">
+          <span className="text-t17 font-bold text-ink-strong">받을 수 있는 지원금을 찾아 드려요</span>
+          <span className="text-t14 text-sub">정확한 금액이나 주소는 묻지 않아요.</span>
+        </div>
+        <div className="grid grid-cols-[7rem_1fr] gap-3">
+          <Field label="나이 (만)" error={form.age !== '' && !ageOk ? '0~130 사이' : ''}>
+            <Input type="number" inputMode="numeric" min={0} max={130} value={form.age} onChange={set('age')} placeholder="예: 72" />
+          </Field>
+          <Field label="사는 곳">
+            <select value={form.region} onChange={set('region')} className={`${inputCls} select-arrow`} aria-label="사는 곳">
+              <option value="">골라 주세요</option>
+              {REGIONS.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-t15 font-bold text-ink">소득 구간</span>
+          <div className="grid grid-cols-3 gap-2">
+            {INCOME_BRACKETS.map((b) => (
+              <Choice key={b.key} on={form.incomeBracket === b.key} onClick={() => setForm((f) => ({ ...f, incomeBracket: b.key }))} className="!px-2 !text-t15">
+                {b.label}
+              </Choice>
+            ))}
+          </div>
+          <span className="text-t13 text-mute">가장 가까운 것을 골라 주세요. 추천에만 쓰고, 나중에 바꿀 수 있어요.</span>
+        </div>
         <ErrorText>{error}</ErrorText>
         <Button type="submit" className="mt-2 w-full" disabled={!ready} loading={busy}>
           가입하고 시작하기

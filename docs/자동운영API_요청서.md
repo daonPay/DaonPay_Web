@@ -24,7 +24,7 @@
 | `PLACES` | 고른 지역의 약국·편의점·슈퍼마켓을 사용처로 등록·수정하고, 원천에서 사라진(폐업) 가게는 `CLOSED` 처리 | 소상공인시장진흥공단_상가(상권)정보 (data.go.kr 15012005) | 매일 03:00 |
 | `SHELTERS` | 고른 지역의 민방위 대피시설을 `SHELTER`로 등록, 운영하지 않는 곳은 `CLOSED` | 행정안전부_민방위대피시설 조회서비스 (data.go.kr 15155067) | 매주 월 04:00 |
 | `DISASTERS` | 새 긴급재난문자의 지역·재난 종류로 기존 **AI 사용처 제안**(`/admin/whitelist-proposals`)을 자동 생성. `autoApply`가 켜져 있으면 바로 승인 | 행정안전부_긴급재난문자 (재난안전데이터 공유플랫폼 safetydata.go.kr) | 5분마다 |
-| `PROGRAMS` | 재난·생활안정 관련 지원금을 지원금 프로그램으로 등록 (`/api/benefits`와 같은 원천) | 행정안전부_대한민국 공공서비스(혜택) 정보 (data.go.kr 15113968) | 매일 05:00 |
+| `PROGRAMS` | 재난·생활안정 관련 지원금을 **`SupportProgram`(이미 만든 지원사업 테이블)** 에 등록·수정, 원천에서 사라진 사업은 `active=false` | 행정안전부_대한민국 공공서비스(혜택) 정보 (data.go.kr 15113968) | 매일 05:00 |
 
 ### 원천별 메모 (정확한 오퍼레이션 이름과 코드는 각 활용가이드로 확인해 주세요)
 
@@ -38,9 +38,16 @@
   - 발송일시, 수신지역, 재난 종류, 단계(안전안내·긴급재난·위급재난), 내용을 줘요.
   - 수신지역 문자열("대구광역시 달성군")을 시도·시군구로 나눠 제안 생성 API의 `region`에 넣어 주세요.
   - 이미 처리한 문자는 일련번호로 건너뛰어 주세요.
-- **AI 모델:** 박지은님 XGBoost 모델의 위험도 점수를 붙일 곳이에요.
-  - 기준점 이상일 때만 제안을 만들거나 자동 승인하면, "AI가 왜 필요한가" 질문에 답이 돼요.
-  - 모델이 아직 연결 전이면 지금의 규칙 기반 제안을 그대로 써도 됩니다.
+- **AI 모델:** 서버에 이미 `POST /api/ai/damage/analyze`(#36)가 있어요.
+  - 재난문자가 들어오면 이 분석을 불러 위험도를 받아요.
+  - 기준점 이상일 때만 제안을 만들거나 자동 승인하면, "AI가 서비스에서 어떤 역할을 하나요?"에 답이 돼요.
+  - 분석 서버가 꺼져 있으면 지금의 규칙 기반 제안으로 대신해 주세요.
+- **공공서비스(혜택) → `SupportProgram`:**
+  - `서비스ID` → `sourceId`(새 컬럼, unique), `서비스명` → `name`
+  - 지원조건 `JA0110`·`JA0111` → `minAge`·`maxAge` (없으면 0·150)
+  - 중위소득 구간 `JA0201~0205` 중 Y인 가장 높은 구간 → `maxIncomeBracket`. 0~50% → `LOW`, 51~75% → `LOWER_MIDDLE`, 76~100% → `MIDDLE`, 101~200% → `UPPER_MIDDLE`, 200% 초과 또는 표시 없음 → `HIGH`. 이 매핑은 팀에서 정한 기준이라 발표 때 설명할 수 있게 문서로 남겨 주세요.
+  - 소관기관이 중앙부처면 `region = ALL`, 지자체면 그 시·도 정식 이름
+  - 상세 항목(지원대상, 지원내용, 선정기준, 신청방법, 신청기한, 구비서류, 문의처, 온라인신청사이트URL)은 `지원금조회API_요청서.md` 3-2의 필드로 저장
 
 ## 3. DB 변경 (제안)
 
@@ -52,7 +59,8 @@
   - unique 제약 `(source, source_id)`
 - `automation_jobs`: `job`(PK), `enabled`, `regions`(JSON 또는 별도 테이블), `auto_apply`, `last_run_at`, `last_result`(JSON), `last_error`
 - `automation_logs`: `id`, `job`, `run_at`, `trigger`(`SCHEDULE`|`MANUAL`), `added`, `updated`, `closed`, `skipped`, `failed`, `message`
-- `disaster_alerts`: `id`, `source_sn`(unique), `sent_at`, `region`, `type`, `level`, `message`, `actions`(JSON)
+- `disaster_alerts`: `id`, `source_sn`(unique), `sent_at`, `region`, `type`, `level`, `message`, `risk_score`(AI), `actions`(JSON)
+- `support_program`: `source`, `source_id`(unique), `last_synced_at`, 그리고 `지원금조회API_요청서.md` 3-2의 상세 필드
 
 ## 4. 관리자 API (모두 ADMIN만)
 

@@ -1,3 +1,5 @@
+import { incomeLabel, incomeRank, shortRegion } from '../api/labels'
+
 // 지원금(공공서비스 혜택) 자격 맞춰 보기 — 3값 판정
 //
 // 개인이 받을 수 있는지 예/아니오로 알려 주는 공개 API는 없어요. (소득·재산 같은 개인 정보는 행정기관만 가져요)
@@ -20,9 +22,11 @@
 //   statuses               : 특정 신분만 (장애인 JA0328, 국가보훈 JA0329, 농업인 JA0313 등) → 확인 필요
 //   householderRequired    : 선정기준 글에 '세대주'가 있음 (코드가 없어서 글에서 찾음)
 //   textCriteria           : 그 밖에 글로만 된 기준 (예: '재산 기준')
+//   region                 : 대상 지역 ('ALL'이면 전국) — 서버 지원사업(SupportProgram.region)
+//   maxIncome              : 받을 수 있는 가장 높은 소득 구간 (LOW < LOWER_MIDDLE < MIDDLE < UPPER_MIDDLE < HIGH)
 //
 // profile (사용자가 넣는 내 조건, 모르면 null)
-//   age(숫자), gender('MALE'|'FEMALE'), householder(true/false), hasChildren(true/false), livesAlone(true/false)
+//   age(숫자), region(시·도), incomeBracket(소득 구간), gender('MALE'|'FEMALE'), householder, hasChildren, livesAlone (true/false)
 
 export const MATCH = {
   LIKELY: { label: '받을 가능성 높음', tone: 'ok', icon: 'check', order: 0 },
@@ -48,6 +52,22 @@ export function evaluate(profile = {}, c = {}) {
     if (!has(profile.age)) missing.push(`나이 (${range})`)
     else if ((has(c.ageMin) && profile.age < c.ageMin) || (has(c.ageMax) && profile.age > c.ageMax)) fail.push(`나이가 맞지 않아요 (${range})`)
     else ok.push(`나이가 맞아요 (${range})`)
+  }
+
+  // 지역 (서버와 같은 규칙: 전국이거나 내 지역과 같아야 해요)
+  if (c.region && c.region !== 'ALL') {
+    const label = shortRegion(c.region)
+    if (!profile.region) missing.push(`사는 곳 (${label}만)`)
+    else if (profile.region !== c.region) fail.push(`${label}에 사는 분만 받을 수 있어요`)
+    else ok.push(`사는 곳이 맞아요 (${label})`)
+  }
+
+  // 소득 구간 (서버와 같은 규칙: 내 구간이 사업의 최대 구간 이하)
+  if (c.maxIncome) {
+    const label = `${incomeLabel(c.maxIncome)}까지`
+    if (!profile.incomeBracket) missing.push(`소득 구간 (${label})`)
+    else if (incomeRank(profile.incomeBracket) > incomeRank(c.maxIncome)) fail.push(`소득 구간이 맞지 않아요 (${label})`)
+    else ok.push(`소득 구간이 맞아요 (${label})`)
   }
 
   // 성별 (둘 다 표시 = 제한 없음)

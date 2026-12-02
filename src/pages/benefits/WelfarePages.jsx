@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { benefitApi } from '../../api/endpoints'
-import { useApi, usePaged } from '../../api/hooks'
+import { useApi } from '../../api/hooks'
+import { INCOME_BRACKETS, REGIONS, incomeLabel, shortRegion } from '../../api/labels'
+import { useAuth } from '../../auth/auth'
 import { qk } from '../../api/queryKeys'
 import { sentences, useScreenSpeech, useSettings } from '../../context/settings'
 import { MATCH, judge } from '../../lib/benefitMatch'
 import { useShallow } from 'zustand/react/shallow'
 import { pickProfile, profileQuery, useBenefitProfile } from '../../lib/benefitProfile'
 import Icon from '../../components/ui/Icon'
-import { Button, Card, Choice, Empty, IconBox, MoreButton, Pill, Screen, Skeleton } from '../../components/ui/kit'
+import { Button, Card, Choice, Empty, IconBox, Pill, Screen, Skeleton, inputCls } from '../../components/ui/kit'
 
 // 받을 수 있는 지원금 찾기
 // ① 나이만 넣어도 바로 목록 (나이 기준)  ② '조건 더 넣기'로 성별·세대주·자녀·혼자 사는지까지 → 더 정확하게
@@ -35,12 +37,17 @@ export function BenefitFindPage() {
   const [more, setMore] = useState(() => QUESTIONS.some((q) => profile[q.key] != null))
   const [filter, setFilter] = useState('check') // 처음엔 해당 없음만 빼고 보여 줘요
 
+  const { isLoggedIn } = useAuth()
   const hasAge = profile.age != null
   const query = profileQuery(profile)
-  const list = usePaged(qk.benefits(query), (page) => benefitApi.list({ ...query, page, size: 20 }), { enabled: hasAge })
+  // 서버 지원사업 목록 (사는 곳으로 거르면 전국 대상 사업도 함께 와요) + 로그인했으면 서버의 회원 맞춤 추천
+  const list = useApi(qk.benefits(query), () => benefitApi.list(query), { enabled: hasAge })
+  const rec = useApi(qk.benefitRecommended, () => benefitApi.recommended(), { enabled: isLoggedIn && hasAge })
+  const recIds = new Set((rec.data ?? []).map((b) => b.serviceId))
+  const items = list.data ?? []
 
-  const judged = list.items
-    .map((it) => ({ it, j: judge(profile, it) }))
+  const judged = items
+    .map((it) => ({ it, j: judge(profile, it), rec: recIds.has(it.serviceId) }))
     .sort((a, b) => MATCH[a.j.result].order - MATCH[b.j.result].order)
   const count = (r) => judged.filter((x) => x.j.result === r).length
   const shown = judged.filter((x) => (filter === 'ok' ? x.j.result === 'LIKELY' : filter === 'check' ? x.j.result !== 'NOT_ELIGIBLE' : true))
@@ -48,12 +55,12 @@ export function BenefitFindPage() {
   useScreenSpeech(
     !hasAge
       ? sentences('받을 수 있는 지원금 찾기 화면이에요.', '먼저 나이를 골라 주세요. 나이에 맞는 지원금을 찾아 드려요.')
-      : list.loading && !list.items.length
+      : list.loading
         ? null
         : list.error
           ? '지원금 정보를 아직 불러올 수 없어요.'
           : sentences(
-              `만 ${profile.age}세 기준으로 찾았어요.`,
+              `만 ${profile.age}세${profile.region ? `, ${shortRegion(profile.region)}` : ''}${profile.incomeBracket ? `, 소득 ${incomeLabel(profile.incomeBracket)}` : ''} 기준으로 찾았어요.`,
               `받을 가능성이 높은 지원금은 ${count('LIKELY')}개, 확인이 필요한 지원금은 ${count('NEEDS_CHECK')}개예요.`,
               judged[0] && `첫 번째는 ${judged[0].it.serviceName}이에요.`,
               !more && '조건 더 넣기를 누르면 성별, 세대주, 자녀 조건까지 맞춰 볼 수 있어요.',
@@ -112,6 +119,38 @@ export function BenefitFindPage() {
           </div>
         </div>
 
+        <div className="flex flex-col gap-2">
+          <span className="text-t16 font-bold text-ink">사는 곳</span>
+          <select
+            value={profile.region ?? ''}
+            onChange={(e) => set('region', e.target.value || null)}
+            className={`${inputCls} select-arrow`}
+            aria-label="사는 곳"
+          >
+            <option value="">고르지 않음 (전국 사업만 정확해요)</option>
+            {REGIONS.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-t16 font-bold text-ink">소득 구간</span>
+          <div className="grid grid-cols-3 gap-2">
+            {INCOME_BRACKETS.map((b) => (
+              <Choice
+                key={b.key}
+                on={profile.incomeBracket === b.key}
+                onClick={() => set('incomeBracket', profile.incomeBracket === b.key ? null : b.key)}
+                className={senior ? '!px-2 !text-t16' : '!px-2 !text-t15'}
+              >
+                {b.label}
+              </Choice>
+            ))}
+          </div>
+        </div>
+
         {more ? (
           QUESTIONS.map((q) => (
             <div key={q.key} className="flex flex-col gap-2">
@@ -136,7 +175,7 @@ export function BenefitFindPage() {
         )}
         <p className="flex gap-1.5 text-t13 leading-relaxed text-mute">
           <Icon name="info" size={16} className="mt-0.5" />
-          넣은 조건은 이 기기에만 저장해요. 소득·재산은 묻지 않아서, 그런 기준이 있는 지원금은 ‘확인 필요’로 보여요.
+          넣은 조건은 이 기기에만 저장해요. 소득은 정확한 금액이 아니라 구간만 써요. 재산처럼 묻지 않는 기준이 있는 지원금은 ‘확인 필요’로 보여요.
         </p>
       </Card>
 
@@ -147,14 +186,20 @@ export function BenefitFindPage() {
         <Empty
           icon="alert"
           title="지원금 정보를 아직 불러올 수 없어요"
-          desc={list.error.status === 404 || list.error.status >= 500 ? '지원금 조회 서버를 준비하고 있어요. 잠시 후 다시 봐 주세요.' : list.error.message}
+          desc={
+            list.error.needsLogin
+              ? '지금은 로그인해야 지원금 목록을 볼 수 있어요.'
+              : list.error.status === 404 || list.error.status >= 500
+                ? '지원금 조회 서버를 준비하고 있어요. 잠시 후 다시 봐 주세요.'
+                : list.error.message
+          }
           action={
             <Button variant="sky" size="md" icon="refresh" onClick={list.reload}>
               다시 불러오기
             </Button>
           }
         />
-      ) : list.loading && !list.items.length ? (
+      ) : list.loading ? (
         <Skeleton rows={4} />
       ) : (
         <>
@@ -184,13 +229,15 @@ export function BenefitFindPage() {
             />
           ) : (
             <div className="flex flex-col gap-3">
-              {shown.map(({ it, j }) => (
-                <BenefitCard key={it.serviceId} it={it} j={j} />
+              {shown.map(({ it, j, rec }) => (
+                <BenefitCard key={it.serviceId} it={it} j={j} rec={rec} />
               ))}
-              <MoreButton list={list} />
             </div>
           )}
-          <p className="px-1 text-t13 leading-relaxed text-mute">자료: 행정안전부 대한민국 공공서비스(혜택) 정보. 최종 대상 여부는 담당 기관에서 정해요.</p>
+          <p className="px-1 text-t13 leading-relaxed text-mute">
+            {rec.data?.length ? `‘회원 맞춤’은 가입 때 넣은 나이·사는 곳·소득 구간으로 서버가 고른 ${rec.data.length}개예요. ` : ''}
+            최종 대상 여부는 담당 기관에서 정해요.
+          </p>
         </>
       )}
     </Screen>
@@ -207,12 +254,13 @@ function MatchPill({ result, big }) {
   )
 }
 
-function BenefitCard({ it, j }) {
+function BenefitCard({ it, j, rec }) {
   return (
     <Link to={`/welfare/${encodeURIComponent(it.serviceId)}`} className="group">
       <Card className={`flex flex-col gap-2.5 p-5 transition-colors group-hover:bg-sky-50/40 ${j.result === 'NOT_ELIGIBLE' ? 'opacity-60' : ''}`}>
         <div className="flex flex-wrap items-center gap-1.5">
           <MatchPill result={j.result} />
+          {rec && <Pill tone="brand">회원 맞춤</Pill>}
           {it.supportType && <Pill tone="sky">{it.supportType}</Pill>}
         </div>
         <span className="text-t18 leading-snug font-bold text-ink-strong">{it.serviceName}</span>
@@ -231,14 +279,25 @@ export function BenefitInfoPage() {
   const { id } = useParams()
   const { speak } = useSettings()
   const profile = useBenefitProfile(useShallow(pickProfile))
-  const query = profileQuery(profile)
-  const d = useApi(qk.benefit(id, query), () => benefitApi.get(id, query))
+  const d = useApi(qk.benefit(id), () => benefitApi.get(id))
   const it = d.data
   const j = it ? judge(profile, it) : null
 
+  // 서버가 대상 설명(target)을 아직 안 주면, 조건으로 풀어서 보여 줘요
+  const c = it?.conditions ?? {}
+  const who = it
+    ? it.target ||
+      [
+        c.region && (c.region === 'ALL' ? '전국 누구나' : `${c.region}에 사는 분`),
+        c.ageMin != null || c.ageMax != null ? `만 ${c.ageMin ?? 0}~${c.ageMax ?? ''}세`.replace(/~세$/, '세 이상') : null,
+        c.maxIncome && `소득 구간 ‘${incomeLabel(c.maxIncome)}’까지`,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : ''
   const SECTIONS = it
     ? [
-        ['누가 받나요', it.target],
+        ['누가 받나요', who],
         ['무엇을 받나요', it.content],
         ['선정 기준', it.criteria],
         ['신청 방법', it.applyMethod],

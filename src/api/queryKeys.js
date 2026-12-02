@@ -12,8 +12,9 @@ export const qk = {
   placeNames: (ids) => ['places', 'names', [...ids].sort().join(',')],
   whitelist: (filter = {}) => ['whitelist', filter],
 
-  benefits: (profile = {}) => ['benefits', 'list', profile],
-  benefit: (id, profile = {}) => ['benefits', 'detail', String(id), profile],
+  benefits: (filter = {}) => ['benefits', 'list', filter],
+  benefit: (id) => ['benefits', 'detail', String(id)],
+  benefitRecommended: ['benefits', 'recommended'],
 
   adminStats: ['admin', 'stats'],
   proposals: (status) => ['admin', 'proposals', status || 'ALL'],

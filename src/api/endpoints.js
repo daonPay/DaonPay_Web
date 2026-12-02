@@ -132,12 +132,34 @@ export const disasterApi = {
   get: (id) => http.get(`/disasters/${id}`),
 }
 
-// 받을 수 있는 지원금 (행정안전부 공공서비스 혜택 정보를 서버가 정리해서 내려 줘요) — 요청서: docs/지원금조회API_요청서.md
-// list → { content: [{ serviceId, serviceName, summary, agency, supportType, field, deadline, conditions, match?, reasons?, missing?, failed? }], totalElements, totalPages }
-// get  → 위 + { purpose, target, criteria, content, applyMethod, documents, receptionAgency, contact, onlineUrl, detailUrl }
+// 받을 수 있는 지원금 — 서버 지원사업 API (/api/support-programs)
+// 서버 응답 { id, name, region('ALL'=전국), minAge, maxAge, maxIncomeBracket, description }을 화면에서 쓰는 모양으로 바꿔요.
+// 서버에 나중에 생길 항목(target, content, applyMethod, documents, contact, onlineUrl, deadline, agency, supportType)은 그대로 넘겨요.
+const NO_LIMIT_AGE = 120
+export function toBenefit(p) {
+  if (!p) return p
+  return {
+    ...p,
+    serviceId: String(p.id),
+    serviceName: p.name,
+    summary: p.summary ?? p.description,
+    purpose: p.description,
+    agency: p.agency ?? (p.region === 'ALL' ? '전국' : p.region),
+    conditions: {
+      ageMin: p.minAge > 0 ? p.minAge : null,
+      ageMax: p.maxAge > 0 && p.maxAge < NO_LIMIT_AGE ? p.maxAge : null,
+      maxIncome: p.maxIncomeBracket && p.maxIncomeBracket !== 'HIGH' ? p.maxIncomeBracket : null,
+      region: p.region,
+      ...(p.conditions ?? {}),
+    },
+  }
+}
+const list = (r) => (Array.isArray(r) ? r : (r?.content ?? [])).map(toBenefit)
 export const benefitApi = {
-  list: (query) => http.get('/benefits', { query }),
-  get: (id, query) => http.get(`/benefits/${encodeURIComponent(id)}`, { query }),
+  list: (query) => http.get('/support-programs', { query }).then(list), // ?region=&keyword=
+  get: (id) => http.get(`/support-programs/${encodeURIComponent(id)}`).then(toBenefit),
+  // 회원가입 때 넣은 나이·사는 곳·소득 구간 기준으로 서버가 고른 사업 (로그인 필요)
+  recommended: () => http.get('/support-programs/recommendations/me').then(list),
 }
 
 export const programApi = {

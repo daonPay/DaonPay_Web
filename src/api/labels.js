@@ -23,6 +23,17 @@ export const REGIONS = [
   '서울특별시', '부산광역시', '대구광역시', '인천광역시', '광주광역시', '대전광역시', '울산광역시', '세종특별자치시',
   '경기도', '강원특별자치도', '충청북도', '충청남도', '전북특별자치도', '전라남도', '경상북도', '경상남도', '제주특별자치도',
 ]
+// 소득 구간 (서버 IncomeBracket) — 정확한 금액은 묻지 않고 가장 가까운 것을 골라요
+export const INCOME_BRACKETS = [
+  { key: 'LOW', label: '낮은 편' },
+  { key: 'LOWER_MIDDLE', label: '조금 낮은 편' },
+  { key: 'MIDDLE', label: '보통' },
+  { key: 'UPPER_MIDDLE', label: '조금 높은 편' },
+  { key: 'HIGH', label: '높은 편' },
+]
+export const incomeLabel = (k) => INCOME_BRACKETS.find((b) => b.key === k)?.label ?? k
+export const incomeRank = (k) => INCOME_BRACKETS.findIndex((b) => b.key === k)
+
 export const shortRegion = (r) =>
   r.replace(/(특별자치시|특별자치도|특별시|광역시)$/, '').replace(/^(충청|전라|경상)(남|북)도$/, (_, a, b) => `${a[0]}${b}`).replace(/도$/, '')
 

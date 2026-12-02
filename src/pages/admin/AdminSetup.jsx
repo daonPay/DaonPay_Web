@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { adminApi, placeApi, userApi } from '../../api/endpoints'
-import { disasterType, won } from '../../api/labels'
+import { INCOME_BRACKETS, REGIONS, disasterType, won } from '../../api/labels'
 import { useSettings } from '../../context/settings'
 import Icon from '../../components/ui/Icon'
-import { Button, Card, Choice, Field, Input, Spinner } from '../../components/ui/kit'
+import { Button, Card, Choice, Field, Input, Spinner, inputCls } from '../../components/ui/kit'
 import { DEFAULT_CENTER, formatDistance } from '../../lib/geo'
 import { saveGrantInfo } from '../../lib/grantInfo'
 import { openWithHandoff } from '../../lib/handoff'
@@ -58,6 +58,8 @@ export default function AdminSetup() {
   const [memberMode, setMemberMode] = useState('new') // new | ids
   const [memberIds, setMemberIds] = useState('')
   const [amount, setAmount] = useState(1000000)
+  // 서버 회원가입 필수값 (지원사업 맞춤 추천에 써요): 체험 회원은 어르신 기준으로 미리 채워 둬요
+  const [demo, setDemo] = useState({ age: 72, region: '대구광역시', incomeBracket: 'LOWER_MIDDLE' })
   const [info, setInfo] = useState({
     programName: '재난 긴급생활지원금',
     disasterType: 'FLOOD',
@@ -164,7 +166,7 @@ export default function AdminSetup() {
       const email = `demo${stamp()}@daonpay.com`
       const password = makePassword()
       try {
-        const u = await userApi.signup({ email, password, name: '체험회원' })
+        const u = await userApi.signup({ email, password, name: '체험회원', ...demo })
         out.members.push({ userId: u.userId, email, password, name: u.name ?? '체험회원' })
         step('member', 'ok', `회원번호 ${u.userId}번을 만들었어요`)
       } catch (e) {
@@ -257,7 +259,32 @@ export default function AdminSetup() {
                 <Input value={memberIds} onChange={(e) => setMemberIds(e.target.value)} placeholder="예: 3, 5" inputMode="numeric" />
               </Field>
             ) : (
-              <p className="text-t14 text-sub">이메일과 비밀번호를 자동으로 만들고, 끝나면 보여 드려요.</p>
+              <div className="flex flex-col gap-3">
+                <p className="text-t14 text-sub">이메일과 비밀번호를 자동으로 만들고, 끝나면 보여 드려요. 지원금 맞춤 추천에 쓸 정보도 넣어요.</p>
+                <div className="grid grid-cols-[6rem_1fr_1fr] gap-2">
+                  <Field label="나이">
+                    <Input type="number" min={0} max={130} value={demo.age} onChange={(e) => setDemo((d) => ({ ...d, age: Number(e.target.value) }))} />
+                  </Field>
+                  <Field label="사는 곳">
+                    <select value={demo.region} onChange={(e) => setDemo((d) => ({ ...d, region: e.target.value }))} className={`${inputCls} select-arrow`}>
+                      {REGIONS.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="소득 구간">
+                    <select value={demo.incomeBracket} onChange={(e) => setDemo((d) => ({ ...d, incomeBracket: e.target.value }))} className={`${inputCls} select-arrow`}>
+                      {INCOME_BRACKETS.map((b) => (
+                        <option key={b.key} value={b.key}>
+                          {b.label}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+              </div>
             )}
             <div className="flex flex-col gap-2">
               <span className="text-t15 font-bold text-ink">금액</span>
