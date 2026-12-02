@@ -87,6 +87,8 @@ export function reverseAddress(lat, lng, tags = {}) {
     const sido = fullSido(a)
     if (REGIONS.includes(sido)) {
       // '경기 성남시 분당구 …'처럼 시 아래 구가 있으면 시군구에 같이 넣어요
+      // 세종특별자치시는 시·군·구가 없어요 → 시·군·구 칸에 '세종시', 나머지는 모두 상세 주소
+      if (sido === '세종특별자치시') return Promise.resolve({ sido, sigungu: '세종시', address: [b, ...rest].join(' ') })
       const second = /시$/.test(b) && /구$/.test(rest[0] ?? '') ? `${b} ${rest.shift()}` : b
       return Promise.resolve({ sido, sigungu: second, address: rest.join(' ') })
     }

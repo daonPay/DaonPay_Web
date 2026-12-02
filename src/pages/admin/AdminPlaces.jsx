@@ -8,7 +8,7 @@ import { useSettings } from '../../context/settings'
 import Icon from '../../components/ui/Icon'
 import { Async, Button, Card, Field, IconBox, Input, MoreButton, Sheet, Spinner, Status } from '../../components/ui/kit'
 import { AdminTitle, Table } from './adminUi'
-import { selectCls } from './styles'
+import { boxCls, selectCls } from './styles'
 
 const STATUS_KEYS = ['OPEN', 'SUSPENDED', 'CLOSED']
 
@@ -100,7 +100,7 @@ export function AdminPlaces() {
             onChange={(e) => setText(e.target.value)}
             placeholder="이름으로 찾기"
             aria-label="이름으로 찾기"
-            className={`${selectCls} w-full pl-10`}
+            className={`${boxCls} w-full pr-3 pl-10`}
           />
         </div>
         <select value={category} onChange={(e) => set('category', e.target.value)} className={selectCls} aria-label="종류">
