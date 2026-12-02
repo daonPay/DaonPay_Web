@@ -18,9 +18,10 @@ import { buildUserQr, listenVerified } from '../../lib/userQr'
 // - QR 찍기: 가게 단말기에 뜬 결제 QR을 찍으면 결제 화면으로 넘어가요.
 // - 내 QR: 내 QR을 가게 단말기에 보여 주면 가게에서 찍어 확인해요. (1분 동안만 쓸 수 있어요)
 export default function QrPage() {
-  const [mode, setMode] = useState('scan')
+  const { notify, senior } = useSettings()
+  // 쉬운 화면: 카메라를 다루지 않아도 되는 '내 QR 보여 주기'를 먼저 열어요
+  const [mode, setMode] = useState(() => (senior ? 'mine' : 'scan'))
   const navigate = useNavigate()
-  const { notify } = useSettings()
   useScreenSpeech(
     mode === 'scan' &&
       sentences(
@@ -87,6 +88,8 @@ export default function QrPage() {
 // 내 QR 보여 주기: ① 결제할 금액 입력 → ② 금액 + QR 보여 주기 → ③ 가게에서 확인되면 결제 완료
 function MyQr() {
   const { isLoggedIn } = useAuth()
+  const { senior, voiceGuide, speak } = useSettings()
+  const [confirming, setConfirming] = useState(false) // 쉬운 화면: QR을 띄우기 전에 금액을 한 번 더 확인
   const fund = useApi(() => fundApi.me(), [], { enabled: isLoggedIn })
   const [amount, setAmount] = useState(0)
   const [qr, setQr] = useState(null) // { qrToken, expiresAt, ttlSeconds, receivedAt, amount }
@@ -100,6 +103,7 @@ function MyQr() {
 
   const issue = async () => {
     if (!amount || lack || busy) return
+    setConfirming(false)
     setBusy(true)
     setError(null)
     try {
@@ -159,7 +163,9 @@ function MyQr() {
       ? null
       : paid
         ? sentences('결제가 끝났어요.', `${won(paid.amount)} 결제했어요.`, paid.remaining != null && `남은 지원금은 ${won(paid.remaining)}이에요.`)
-        : qr
+        : confirming && !qr
+          ? `${won(amount)}이 맞나요? 맞으면 네 버튼을, 다시 넣으려면 아니요 버튼을 눌러 주세요.`
+          : qr
           ? expired
             ? '시간이 지나 QR이 닫혔어요. 새 QR 버튼을 눌러 다시 만들어 주세요.'
             : `${won(qr.amount)} 결제 QR이에요. 이 화면을 가게 단말기에 보여 주세요. 1분 동안만 쓸 수 있어요. 결제가 되면 자동으로 알려 드릴게요.`
@@ -168,7 +174,14 @@ function MyQr() {
             : `내 QR 보여 주기예요. 결제할 금액을 숫자판으로 넣어 주세요. 쓸 수 있는 지원금은 ${won(balance)}이에요. 금액을 넣고 화면 아래 QR 띄우기 버튼을 눌러 주세요.`,
   )
 
+  // 쉬운 화면: 읽어 주기가 꺼져 있어도 결제 결과는 소리로 꼭 알려 줘요 (켜져 있으면 위 화면 설명이 읽어요)
+  useEffect(() => {
+    if (!paid || !senior || voiceGuide) return
+    speak(sentences('결제가 끝났어요.', `${won(paid.amount)} 결제했어요.`, paid.remaining != null && `남은 지원금은 ${won(paid.remaining)}이에요.`))
+  }, [paid, senior, voiceGuide, speak])
+
   const reset = () => {
+    setConfirming(false)
     setQr(null)
     setPaid(null)
     setError(null)
@@ -252,6 +265,24 @@ function MyQr() {
       </Card>
     )
 
+  // ① - 2 쉬운 화면: 금액 확인
+  if (confirming)
+    return (
+      <Card className="flex flex-col items-center gap-6 px-6 py-10 text-center">
+        <span className="text-t22 font-bold text-sub">이 금액이 맞나요?</span>
+        <span className="text-t44 leading-none font-bold tracking-tight text-ink-strong">{won(amount)}</span>
+        {error && <p className="w-full rounded-[14px] bg-danger-soft px-4 py-3 text-t16 text-danger">{error.message}</p>}
+        <div className="flex w-full flex-col gap-3">
+          <Button icon="check" onClick={issue} loading={busy} className="!h-18 w-full !text-t22">
+            네, 맞아요
+          </Button>
+          <Button variant="gray" onClick={() => setConfirming(false)} className="!h-16 w-full !text-t20">
+            아니요, 다시 넣을게요
+          </Button>
+        </div>
+      </Card>
+    )
+
   // ① 금액 입력
   return (
     <Card className="flex flex-col gap-5 p-5">
@@ -267,7 +298,7 @@ function MyQr() {
       />
       {error && <p className="rounded-[14px] bg-danger-soft px-4 py-3 text-t15 text-danger">{error.message}</p>}
       <BottomAction>
-        <Button icon="qr" onClick={issue} disabled={!amount || lack} loading={busy} className="w-full">
+        <Button icon="qr" onClick={senior ? () => setConfirming(true) : issue} disabled={!amount || lack} loading={busy} className="w-full">
           {amount ? `${won(amount)} QR 띄우기` : '금액을 넣어 주세요'}
         </Button>
       </BottomAction>

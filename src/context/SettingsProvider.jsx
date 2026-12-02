@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { DEFAULT_FONT_SIZE, FONT_SIZES, SettingsContext } from './settings'
+import { DEFAULT_FONT_SIZE, FONT_SIZES, MODES, SettingsContext } from './settings'
 
 const FONT_KEY = 'daonpay.fontSize'
 const VOICE_KEY = 'daonpay.voiceGuide'
+const MODE_KEY = 'daonpay.mode'
 
 const load = (k, d) => {
   try {
@@ -23,6 +24,17 @@ const save = (k, v) => {
 export default function SettingsProvider({ children }) {
   const [fontSize, setFontSize] = useState(() => load(FONT_KEY, DEFAULT_FONT_SIZE))
   const [voiceGuide, setVoiceGuide] = useState(() => load(VOICE_KEY, 'off') === 'on')
+  const [mode, setModeState] = useState(() => {
+    const m = load(MODE_KEY, null)
+    return MODES[m] ? m : null // null: 아직 고르지 않음
+  })
+  // 모드를 바꾸면 그 모드에 맞는 글자 크기도 함께 바꿔요 (그 뒤에 글자 크기만 따로 바꿀 수도 있어요)
+  const setMode = useCallback((m) => {
+    if (!MODES[m]) return
+    setModeState(m)
+    save(MODE_KEY, m)
+    setFontSize(MODES[m].fontSize)
+  }, [])
   const [speaking, setSpeaking] = useState(false)
   const [toast, setToast] = useState(null)
   const timer = useRef(null)
@@ -74,6 +86,10 @@ export default function SettingsProvider({ children }) {
   }, [fontSize])
 
   useEffect(() => {
+    document.documentElement.dataset.mode = mode ?? 'standard'
+  }, [mode])
+
+  useEffect(() => {
     save(VOICE_KEY, voiceGuide ? 'on' : 'off')
     if (!voiceGuide) window.speechSynthesis?.cancel()
   }, [voiceGuide])
@@ -92,8 +108,23 @@ export default function SettingsProvider({ children }) {
   }, [voiceGuide, speak])
 
   const value = useMemo(
-    () => ({ fontSize, setFontSize, voiceGuide, setVoiceGuide, speaking, toast, notify, speak, stopSpeaking, replay, spokenAt }),
-    [fontSize, voiceGuide, speaking, toast, notify, speak, stopSpeaking, replay],
+    () => ({
+      fontSize,
+      setFontSize,
+      voiceGuide,
+      setVoiceGuide,
+      mode,
+      senior: mode === 'senior',
+      setMode,
+      speaking,
+      toast,
+      notify,
+      speak,
+      stopSpeaking,
+      replay,
+      spokenAt,
+    }),
+    [fontSize, voiceGuide, mode, setMode, speaking, toast, notify, speak, stopSpeaking, replay],
   )
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>
 }

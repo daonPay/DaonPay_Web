@@ -22,7 +22,7 @@ const isActive = (t, pathname) =>
 // 모바일 우선 화면 틀: PC에서도 가운데 480px 폭으로 보여요.
 export default function AppLayout() {
   const { pathname } = useLocation()
-  const { toast, voiceGuide, speak, speaking, replay, stopSpeaking, spokenAt } = useSettings()
+  const { toast, voiceGuide, speak, speaking, replay, stopSpeaking, spokenAt, senior } = useSettings()
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -87,15 +87,15 @@ export default function AppLayout() {
                     to={t.to}
                     end={t.end}
                     aria-current={on ? 'page' : undefined}
-                    className={`flex flex-col items-center gap-0.5 rounded-[14px] py-1.5 text-t13 ${on ? 'font-bold text-brand' : 'font-medium text-sub'}`}
+                    className={`flex flex-col items-center gap-0.5 rounded-[14px] py-1.5 ${senior ? 'text-t15' : 'text-t13'} ${on ? 'font-bold text-brand' : 'font-medium text-sub'}`}
                   >
                     {t.main ? (
-                      <span className={`-mt-5 mb-0.5 grid size-14 place-items-center rounded-full text-white shadow-[0_8px_18px_rgba(31,99,224,0.35)] ring-4 ring-white ${on ? 'bg-brand' : 'bg-gradient-to-br from-sky-400 to-brand'}`}>
-                        <Icon name={t.icon} size={26} strokeWidth={2.2} />
+                      <span className={`-mt-5 mb-0.5 grid ${senior ? 'size-16' : 'size-14'} place-items-center rounded-full text-white shadow-[0_8px_18px_rgba(31,99,224,0.35)] ring-4 ring-white ${on ? 'bg-brand' : 'bg-gradient-to-br from-sky-400 to-brand'}`}>
+                        <Icon name={t.icon} size={senior ? 30 : 26} strokeWidth={2.2} />
                       </span>
                     ) : (
-                      <span className={`grid h-8 w-12 place-items-center rounded-full ${on ? 'bg-sky-50' : ''}`}>
-                        <Icon name={t.icon} size={24} strokeWidth={on ? 2.2 : 1.9} />
+                      <span className={`grid ${senior ? 'h-10 w-14' : 'h-8 w-12'} place-items-center rounded-full ${on ? 'bg-sky-50' : ''}`}>
+                        <Icon name={t.icon} size={senior ? 28 : 24} strokeWidth={on ? 2.2 : 1.9} />
                       </span>
                     )}
                     {t.label}

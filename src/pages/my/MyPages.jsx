@@ -4,7 +4,7 @@ import { useApi } from '../../api/hooks'
 import { won } from '../../api/labels'
 import { FEATURES } from '../../config/features'
 import { useAuth } from '../../auth/auth'
-import { FONT_SIZES, josa, sentences, useScreenSpeech, useSettings } from '../../context/settings'
+import { FONT_SIZES, MODES, josa, sentences, useScreenSpeech, useSettings } from '../../context/settings'
 import Icon from '../../components/ui/Icon'
 import { Button, Card, IconBox, List, Row, Screen, Section } from '../../components/ui/kit'
 
@@ -12,7 +12,7 @@ const ROLE = { VULNERABLE: '우선 지원 대상', GENERAL: '일반', ADMIN: '�
 
 export function MyPage() {
   const { isLoggedIn, user, logout } = useAuth()
-  const { fontSize, setFontSize, voiceGuide, setVoiceGuide, notify } = useSettings()
+  const { fontSize, setFontSize, voiceGuide, setVoiceGuide, mode, setMode, notify } = useSettings()
   const fund = useApi(() => fundApi.me(), [], { enabled: isLoggedIn })
   useScreenSpeech(
     isLoggedIn && fund.loading
@@ -23,7 +23,8 @@ export function MyPage() {
           fund.data && `쓸 수 있는 돈은 ${won(fund.data.balance)}, 받은 지원금은 ${won(fund.data.totalGranted)}이에요.`,
           isLoggedIn && '내 지원금 자세히 보기 버튼을 누르면 어떤 지원금인지와 쓴 내역을 볼 수 있어요.',
           'QR 결제, 사용처, 대피소로 가는 메뉴가 있어요.',
-          `보기 설정에서 글자 크기를 바꿀 수 있어요. 지금 글자 크기는 ${josa(FONT_SIZES.find((f) => f.key === fontSize)?.label, '이에요/예요')}.`,
+          `보기 설정에서 화면 모드는 ${MODES[mode ?? 'standard'].label}이에요.`,
+          `글자 크기를 바꿀 수 있어요. 지금 글자 크기는 ${josa(FONT_SIZES.find((f) => f.key === fontSize)?.label, '이에요/예요')}.`,
           '화면 읽어 주기는 켜져 있어요.',
         ),
   )
@@ -84,6 +85,28 @@ export function MyPage() {
 
       <Section title="보기 설정">
         <Card className="flex flex-col gap-5 p-5">
+          <div className="flex flex-col gap-3">
+            <span className="flex items-center gap-2 text-t16 font-bold text-ink">
+              <Icon name="home" size={22} /> 화면 모드
+            </span>
+            <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-sky-50 p-1" role="radiogroup" aria-label="화면 모드">
+              {Object.entries(MODES).map(([k, m]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={(mode ?? 'standard') === k}
+                  onClick={() => {
+                    setMode(k)
+                    notify(`${m.label}으로 바꿨어요.`)
+                  }}
+                  className={`h-12 rounded-[12px] text-t16 font-bold ${(mode ?? 'standard') === k ? 'bg-white text-ink-strong shadow-sm' : 'text-sub'}`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="flex flex-col gap-3">
             <span className="flex items-center gap-2 text-t16 font-bold text-ink">
               <Icon name="type" size={22} /> 글자 크기

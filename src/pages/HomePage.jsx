@@ -3,14 +3,24 @@ import { disasterApi, fundApi, whitelistApi } from '../api/endpoints'
 import { useApi } from '../api/hooks'
 import { disasterType, placeCategory, won } from '../api/labels'
 import { useAuth } from '../auth/auth'
+import AccessBar from '../components/AccessBar'
+import ModePicker from '../components/ModePicker'
 import VoiceAsk from '../components/VoiceAsk'
 import Icon from '../components/ui/Icon'
 import { Async, Button, Card, List, MoreLink, Row, Section } from '../components/ui/kit'
 import { FEATURES } from '../config/features'
-import { listOut, sentences, useScreenSpeech } from '../context/settings'
+import { listOut, sentences, useScreenSpeech, useSettings } from '../context/settings'
+import SeniorHome from './SeniorHome'
 
-// 홈: ① 내 지원금 얼마? ② 어디서 쓰지? ③ 말로 찾기 — 꼭 필요한 것만
+// 홈: 처음이면 화면 고르기 → 쉬운 화면(고령층) 또는 기본 화면
 export default function HomePage() {
+  const { mode } = useSettings()
+  if (mode === null) return <ModePicker />
+  return mode === 'senior' ? <SeniorHome /> : <StandardHome />
+}
+
+// 기본 화면 홈: ① 내 지원금 얼마? ② 어디서 쓰지? ③ 말로 찾기 — 꼭 필요한 것만
+function StandardHome() {
   const { isLoggedIn, user } = useAuth()
   const fund = useApi(() => fundApi.me(), [], { enabled: isLoggedIn })
   const places = useApi(() => whitelistApi.list({ page: 0, size: 4 }), [], { enabled: isLoggedIn })
@@ -29,6 +39,7 @@ export default function HomePage() {
         ? null
         : sentences(
             '다온페이 홈이에요.',
+            '맨 위에서 읽어 주기, 글자 크기, 쉬운 화면을 바꿀 수 있어요.',
             fund.data && `${user?.name ?? '회원'}님이 쓸 수 있는 지원금은 ${won(fund.data.balance)}이에요.`,
             fund.data?.totalGranted > 0 && `지금까지 받은 지원금은 ${won(fund.data.totalGranted)}이에요.`,
             fund.data?.noWallet && '아직 받은 지원금이 없어요.',
@@ -41,6 +52,9 @@ export default function HomePage() {
 
   return (
     <div className="flex flex-col gap-6">
+      {/* 보기 도우미: 읽어 주기 · 글자 크기 · 쉬운 화면 */}
+      <AccessBar />
+
       {/* 진행 중 재난 (서버 준비되면 FEATURES.disasters 켜기) */}
       {FEATURES.disasters && disasters.data?.content?.[0] && (
         <Link to="/shelters" className="flex items-center gap-3 rounded-[20px] bg-point-soft px-4 py-3 text-point">
