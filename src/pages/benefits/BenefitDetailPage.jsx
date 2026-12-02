@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { applicationApi, programApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { ELIGIBILITY_TYPES, date, manwon, periodState, won } from '../../api/labels'
 import { useAuth } from '../../auth/auth'
 import { useSettings } from '../../context/settings'
@@ -15,10 +16,10 @@ export default function BenefitDetailPage() {
   const navigate = useNavigate()
   const { requireAuth } = useAuth()
   const { notify } = useSettings()
-  const program = useApi(() => programApi.get(id), [id])
+  const program = useApi(qk.program(id), () => programApi.get(id))
   // 상세에 자격 조건이 없으면 자격 조건 API로 한 번 더
   const needElig = program.data && !program.data.eligibility
-  const elig = useApi(() => programApi.eligibility(id), [id, needElig], { enabled: !!needElig })
+  const elig = useApi(qk.eligibility(id, needElig), () => programApi.eligibility(id), { enabled: !!needElig })
 
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)

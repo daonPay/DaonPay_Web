@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { fundApi, whitelistApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { date, daysLeft, disasterType, won } from '../../api/labels'
 import { useAuth } from '../../auth/auth'
 import { sentences, useScreenSpeech } from '../../context/settings'
@@ -72,7 +73,7 @@ const timeLabel = (iso) => new Date(iso).toLocaleTimeString('ko-KR', { hour: 'nu
 export function FundHistoryPage() {
   const { isLoggedIn, user } = useAuth()
   const [filter, setFilter] = useState('all')
-  const state = useApi(() => loadHistory(user?.userId), [user?.userId], { enabled: isLoggedIn })
+  const state = useApi(qk.fundHistory, () => loadHistory(user?.userId), { enabled: isLoggedIn })
   const { data } = state
 
   const fund = data?.fund

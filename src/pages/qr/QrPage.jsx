@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fundApi, qrApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { won } from '../../api/labels'
 import { useAuth } from '../../auth/auth'
 import { sentences, useScreenSpeech, useSettings } from '../../context/settings'
@@ -90,7 +92,8 @@ function MyQr() {
   const { isLoggedIn } = useAuth()
   const { senior, voiceGuide, speak } = useSettings()
   const [confirming, setConfirming] = useState(false) // 쉬운 화면: QR을 띄우기 전에 금액을 한 번 더 확인
-  const fund = useApi(() => fundApi.me(), [], { enabled: isLoggedIn })
+  const queryClient = useQueryClient()
+  const fund = useApi(qk.fund, () => fundApi.me(), { enabled: isLoggedIn })
   const [amount, setAmount] = useState(0)
   const [qr, setQr] = useState(null) // { qrToken, expiresAt, ttlSeconds, receivedAt, amount }
   const [paid, setPaid] = useState(null) // { amount, at, remaining }
@@ -173,6 +176,11 @@ function MyQr() {
             ? null
             : `내 QR 보여 주기예요. 결제할 금액을 숫자판으로 넣어 주세요. 쓸 수 있는 지원금은 ${won(balance)}이에요. 금액을 넣고 화면 아래 QR 띄우기 버튼을 눌러 주세요.`,
   )
+
+  // 결제가 끝나면 잔액을 쓰는 모든 화면(홈·내 정보·내 지원금)의 캐시를 새로 고쳐요
+  useEffect(() => {
+    if (paid) queryClient.invalidateQueries({ queryKey: ['fund'] })
+  }, [paid, queryClient])
 
   // 쉬운 화면: 읽어 주기가 꺼져 있어도 결제 결과는 소리로 꼭 알려 줘요 (켜져 있으면 위 화면 설명이 읽어요)
   useEffect(() => {

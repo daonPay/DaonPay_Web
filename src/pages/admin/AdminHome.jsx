@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { adminApi, placeApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import Icon from '../../components/ui/Icon'
 import { Card, IconBox } from '../../components/ui/kit'
 import { AdminTitle } from './adminUi'
@@ -9,7 +10,7 @@ const count = (q) => placeApi.list({ ...q, page: 0, size: 1 }).then((r) => r?.to
 
 // 관리자 첫 화면: 숫자 몇 개 + 자주 하는 일 바로가기
 export default function AdminHome() {
-  const stats = useApi(() =>
+  const stats = useApi(qk.adminStats, () =>
     Promise.all([
       count({}),
       count({ status: 'OPEN' }),

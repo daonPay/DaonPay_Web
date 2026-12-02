@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { fundApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { won } from '../../api/labels'
 import { FEATURES } from '../../config/features'
 import { useAuth } from '../../auth/auth'
@@ -13,7 +14,7 @@ const ROLE = { VULNERABLE: '우선 지원 대상', GENERAL: '일반', ADMIN: '�
 export function MyPage() {
   const { isLoggedIn, user, logout } = useAuth()
   const { fontSize, setFontSize, voiceGuide, setVoiceGuide, mode, setMode, notify } = useSettings()
-  const fund = useApi(() => fundApi.me(), [], { enabled: isLoggedIn })
+  const fund = useApi(qk.fund, () => fundApi.me(), { enabled: isLoggedIn })
   useScreenSpeech(
     isLoggedIn && fund.loading
       ? null

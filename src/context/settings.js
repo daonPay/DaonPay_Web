@@ -1,29 +1,39 @@
-import { createContext, useContext, useEffect } from 'react'
+import { useEffect } from 'react'
+import { DEFAULT_FONT_SIZE, FONT_SIZES, MODES } from '../config/display'
+import { useSettingsStore } from '../stores/settingsStore'
+import { notify, replay, speak, spokenAt, stopSpeaking, useUiStore } from '../stores/uiStore'
 
-// 노년층 사용자를 생각해 기본값을 '크게'(16px)로 둬요.
-export const FONT_SIZES = [
-  { key: 'md', label: '보통', px: 15 },
-  { key: 'lg', label: '크게', px: 16 },
-  { key: 'xl', label: '아주 크게', px: 18 },
-]
+export { DEFAULT_FONT_SIZE, FONT_SIZES, MODES }
 
-export const DEFAULT_FONT_SIZE = 'lg'
-
-// 화면 모드: 고령층을 위한 '쉬운 화면'과 일반 사용자를 위한 '기본 화면'
-// - senior: 큰 글씨, 큰 버튼 4개 홈, 결제 전 금액 한 번 더 확인, 결제 결과는 소리로도 알려 줘요
-// - standard: 지금까지의 기본 화면
-// 처음 들어오면 고르게 하고(null), 내 정보 · 홈의 '화면 바꾸기'로 언제든 바꿀 수 있어요.
-export const MODES = {
-  senior: { label: '쉬운 화면', desc: '글씨와 버튼이 크고, 꼭 필요한 기능만 있어요', fontSize: 'xl' },
-  standard: { label: '기본 화면', desc: '더 많은 정보를 한 화면에서 봐요', fontSize: 'md' },
-}
-
-export const SettingsContext = createContext(null)
-
+// 보기 설정 · 읽어 주기 · 알림을 한 번에 쓰는 훅
+// 상태는 Zustand 스토어(stores/settingsStore, stores/uiStore)에 있고, 이 훅은 예전 Context와 같은 모양으로 묶어 줘요.
+// 새 코드에서는 필요한 값만 스토어에서 바로 고르면(selector) 그 값이 바뀔 때만 다시 그려져서 더 좋아요.
+//   const voiceGuide = useSettingsStore((s) => s.voiceGuide)
 export function useSettings() {
-  const ctx = useContext(SettingsContext)
-  if (!ctx) throw new Error('useSettings는 SettingsProvider 안에서 사용해야 해요.')
-  return ctx
+  const fontSize = useSettingsStore((s) => s.fontSize)
+  const voiceGuide = useSettingsStore((s) => s.voiceGuide)
+  const mode = useSettingsStore((s) => s.mode)
+  const setFontSize = useSettingsStore((s) => s.setFontSize)
+  const setVoiceGuide = useSettingsStore((s) => s.setVoiceGuide)
+  const setMode = useSettingsStore((s) => s.setMode)
+  const toast = useUiStore((s) => s.toast)
+  const speaking = useUiStore((s) => s.speaking)
+  return {
+    fontSize,
+    setFontSize,
+    voiceGuide,
+    setVoiceGuide,
+    mode,
+    senior: mode === 'senior',
+    setMode,
+    speaking,
+    toast,
+    notify,
+    speak,
+    stopSpeaking,
+    replay,
+    spokenAt,
+  }
 }
 
 // 화면 설명 읽어 주기
@@ -31,13 +41,13 @@ export function useSettings() {
 //   useScreenSpeech(data ? `잔액은 ${won(data.balance)}이에요.` : null)
 // - text가 null이면(아직 불러오는 중) 기다렸다가, 내용이 생기거나 바뀌면 읽어요.
 export function useScreenSpeech(text) {
-  const { voiceGuide, speak } = useSettings()
+  const voiceGuide = useSettingsStore((s) => s.voiceGuide) // 필요한 값만 골라요
   const ready = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : ''
   useEffect(() => {
     if (!voiceGuide || !ready) return undefined
     const t = setTimeout(() => speak(ready, { screen: true }), 500)
     return () => clearTimeout(t)
-  }, [ready, voiceGuide, speak])
+  }, [ready, voiceGuide])
 }
 
 // 여러 문장을 이어 붙이기 (빈 것은 빼고)

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { adminApi, placeApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { PLACE_STATUS, PROPOSAL_STATUS, date } from '../../api/labels'
 import { useSettings } from '../../context/settings'
 import Icon from '../../components/ui/Icon'
@@ -25,13 +26,13 @@ export default function AdminProposals() {
   const [situation, setSituation] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const list = useApi(() => adminApi.proposals(tab || undefined), [tab])
+  const list = useApi(qk.proposals(tab), () => adminApi.proposals(tab || undefined))
 
   // 제안에는 장소 번호만 있어서 이름을 따로 불러와요
   const ids = [...new Set((list.data ?? []).map((p) => p.placeId))]
   const names = useApi(
+    qk.placeNames(ids),
     () => Promise.all(ids.map((id) => placeApi.get(id).then((p) => [id, p]).catch(() => [id, null]))).then(Object.fromEntries),
-    [ids.join(',')],
     { enabled: ids.length > 0 },
   )
 
@@ -111,7 +112,7 @@ function ProposalCard({ p, place, onDone }) {
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(null)
   const [showAudit, setShowAudit] = useState(false)
-  const audits = useApi(() => adminApi.proposalAudits(p.proposalId), [p.proposalId], { enabled: showAudit })
+  const audits = useApi(qk.proposalAudits(p.proposalId), () => adminApi.proposalAudits(p.proposalId), { enabled: showAudit })
   const st = PROPOSAL_STATUS[p.status] ?? { label: p.status, tone: 'gray' }
   const now = place?.status
   const next = p.suggestedStatus

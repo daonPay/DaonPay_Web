@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { notificationApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { date } from '../../api/labels'
 import { useAuth } from '../../auth/auth'
 import { FEATURES } from '../../config/features'
@@ -21,8 +22,8 @@ export default function NotificationBell() {
   // 화면이 바뀌면 닫기
   const isOpen = open && openedAt === pathname
 
-  const unread = useApi(() => notificationApi.mine({ isRead: false, page: 0, size: 1 }), [pathname], { enabled: on })
-  const list = useApi(() => notificationApi.mine({ page: 0, size: 6 }), [isOpen], { enabled: on && isOpen })
+  const unread = useApi(qk.notifications({ unread: true, at: pathname }), () => notificationApi.mine({ isRead: false, page: 0, size: 1 }), { enabled: on })
+  const list = useApi(qk.notifications({ recent: true }), () => notificationApi.mine({ page: 0, size: 6 }), { enabled: on && isOpen })
   const [readIds, setReadIds] = useState(() => new Set())
   const unreadCount = Math.max(0, (unread.data?.totalElements ?? 0) - readIds.size)
 

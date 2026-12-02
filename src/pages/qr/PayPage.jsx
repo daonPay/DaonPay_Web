@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { fundApi, paymentApi, placeApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { date, placeCategory, won } from '../../api/labels'
 import { useAuth } from '../../auth/auth'
 import { sentences, useScreenSpeech } from '../../context/settings'
@@ -20,9 +21,9 @@ export default function PayPage() {
   const placeId = q.get('place')
   const localAmount = Number(q.get('amount')) || 0
 
-  const reqInfo = useApi(() => paymentApi.getRequest(code), [code], { enabled: isLoggedIn && !local })
-  const place = useApi(() => placeApi.get(placeId), [placeId], { enabled: isLoggedIn && local && !!placeId })
-  const fund = useApi(() => fundApi.me(), [], { enabled: isLoggedIn })
+  const reqInfo = useApi(qk.paymentRequest(code), () => paymentApi.getRequest(code), { enabled: isLoggedIn && !local })
+  const place = useApi(qk.place(placeId), () => placeApi.get(placeId), { enabled: isLoggedIn && local && !!placeId })
+  const fund = useApi(qk.fund, () => fundApi.me(), { enabled: isLoggedIn })
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)

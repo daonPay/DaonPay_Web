@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { placeApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { PLACE_STATUS, REGIONS, placeCategory, shortRegion } from '../../api/labels'
 import { useAuth } from '../../auth/auth'
 import { josa, listOut, sentences, useScreenSpeech } from '../../context/settings'
@@ -318,7 +319,7 @@ export function PlaceDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { requireAuth } = useAuth()
-  const place = useApi(() => placeApi.get(id), [id])
+  const place = useApi(qk.place(id), () => placeApi.get(id))
   const pd = place.data
   useScreenSpeech(
     pd &&

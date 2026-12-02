@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { matchApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { DAMAGE_CHOICES, MATCH_STATUS, REGIONS, disasterType, shortRegion } from '../../api/labels'
 import { useAuth } from '../../auth/auth'
 import Icon from '../../components/ui/Icon'
@@ -20,7 +21,7 @@ export default function FindPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [result, setResult] = useState(null)
-  const last = useApi(() => matchApi.mine(), [], { enabled: isLoggedIn && step === 0 && !result })
+  const last = useApi(qk.matches, () => matchApi.mine(), { enabled: isLoggedIn && step === 0 && !result })
 
   const run = async () => {
     setBusy(true)

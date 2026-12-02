@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { benefitApi } from '../../api/endpoints'
 import { useApi, usePaged } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { sentences, useScreenSpeech, useSettings } from '../../context/settings'
 import { MATCH, judge } from '../../lib/benefitMatch'
-import { loadProfile, profileQuery, saveProfile } from '../../lib/benefitProfile'
+import { useShallow } from 'zustand/react/shallow'
+import { pickProfile, profileQuery, useBenefitProfile } from '../../lib/benefitProfile'
 import Icon from '../../components/ui/Icon'
 import { Button, Card, Choice, Empty, IconBox, MoreButton, Pill, Screen, Skeleton } from '../../components/ui/kit'
 
@@ -27,19 +29,15 @@ const FILTERS = [
 
 export function BenefitFindPage() {
   const { senior } = useSettings()
-  const [profile, setProfileState] = useState(loadProfile)
+  // 여러 값을 한 번에 고를 때는 useShallow로 감싸야 값이 같으면 다시 그리지 않아요
+  const profile = useBenefitProfile(useShallow(pickProfile))
+  const set = useBenefitProfile((s) => s.setField)
   const [more, setMore] = useState(() => QUESTIONS.some((q) => profile[q.key] != null))
   const [filter, setFilter] = useState('check') // 처음엔 해당 없음만 빼고 보여 줘요
-  const set = (k, v) =>
-    setProfileState((p) => {
-      const next = { ...p, [k]: v }
-      saveProfile(next)
-      return next
-    })
 
   const hasAge = profile.age != null
   const query = profileQuery(profile)
-  const list = usePaged((page) => benefitApi.list({ ...query, page, size: 20 }), [JSON.stringify(query)], { enabled: hasAge })
+  const list = usePaged(qk.benefits(query), (page) => benefitApi.list({ ...query, page, size: 20 }), { enabled: hasAge })
 
   const judged = list.items
     .map((it) => ({ it, j: judge(profile, it) }))
@@ -232,9 +230,9 @@ function BenefitCard({ it, j }) {
 export function BenefitInfoPage() {
   const { id } = useParams()
   const { speak } = useSettings()
-  const [profile] = useState(loadProfile)
+  const profile = useBenefitProfile(useShallow(pickProfile))
   const query = profileQuery(profile)
-  const d = useApi(() => benefitApi.get(id, query), [id, JSON.stringify(query)])
+  const d = useApi(qk.benefit(id, query), () => benefitApi.get(id, query))
   const it = d.data
   const j = it ? judge(profile, it) : null
 

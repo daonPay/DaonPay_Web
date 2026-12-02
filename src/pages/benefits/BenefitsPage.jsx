@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { disasterApi, programApi } from '../../api/endpoints'
 import { useApi, usePaged } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { disasterType, manwon, periodState } from '../../api/labels'
 import Icon from '../../components/ui/Icon'
 import { Chips, Empty, ErrorBox, List, MoreButton, Row, Screen, SearchBox, Skeleton, SHADOW, Status } from '../../components/ui/kit'
@@ -19,11 +20,10 @@ export default function BenefitsPage() {
     return () => clearTimeout(t)
   }, [text])
 
-  const disasters = useApi(() => disasterApi.list({ status: 'ONGOING', page: 0, size: 10 }))
-  const list = usePaged((page) => programApi.list({ disasterId: disasterId || undefined, keyword: keyword || undefined, page, size: 20 }), [
-    disasterId,
-    keyword,
-  ])
+  const disasters = useApi(qk.disasters({ status: 'ONGOING', size: 10 }), () => disasterApi.list({ status: 'ONGOING', page: 0, size: 10 }))
+  const list = usePaged(qk.programs({ disasterId, keyword }), (page) =>
+    programApi.list({ disasterId: disasterId || undefined, keyword: keyword || undefined, page, size: 20 }),
+  )
 
   const chips = [['', '전체'], ...(disasters.data?.content ?? []).map((d) => [String(d.disasterId), d.disasterName, disasterType(d.disasterType).icon])]
 

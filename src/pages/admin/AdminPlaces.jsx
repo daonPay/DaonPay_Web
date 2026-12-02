@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { adminApi, placeApi } from '../../api/endpoints'
 import { useApi, usePaged } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { PLACE_CATEGORIES, PLACE_STATUS, REGIONS, date, placeCategory, shortRegion } from '../../api/labels'
 import { useSettings } from '../../context/settings'
 import Icon from '../../components/ui/Icon'
@@ -63,8 +64,7 @@ export function AdminPlaces() {
     setParams(next, { replace: true })
   }
 
-  const list = usePaged(
-    (page) =>
+  const list = usePaged(qk.places({ category, status, region, keyword }), (page) =>
       placeApi.list({
         category: category || undefined,
         status: status || undefined,
@@ -73,7 +73,6 @@ export function AdminPlaces() {
         page,
         size: 20,
       }),
-    [category, status, region, keyword],
   )
 
   return (
@@ -283,8 +282,8 @@ function CreatePlaceSheet({ onClose, onCreated }) {
 export function AdminPlaceDetail() {
   const { id } = useParams()
   const { notify } = useSettings()
-  const place = useApi(() => placeApi.get(id), [id])
-  const history = useApi(() => adminApi.statusHistory(id), [id])
+  const place = useApi(qk.place(id), () => placeApi.get(id))
+  const history = useApi(qk.placeHistory(id), () => adminApi.statusHistory(id))
   const [product, setProduct] = useState('')
   const [busy, setBusy] = useState(false)
 

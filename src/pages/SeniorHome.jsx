@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { fundApi } from '../api/endpoints'
 import { useApi } from '../api/hooks'
+import { qk } from '../api/queryKeys'
 import { won } from '../api/labels'
 import { useAuth } from '../auth/auth'
 import AccessBar from '../components/AccessBar'
@@ -27,7 +28,7 @@ const HOW_TO_PAY = [
 export default function SeniorHome() {
   const { isLoggedIn, user } = useAuth()
   const { speak } = useSettings()
-  const fund = useApi(() => fundApi.me(), [], { enabled: isLoggedIn })
+  const fund = useApi(qk.fund, () => fundApi.me(), { enabled: isLoggedIn })
   const balance = fund.data?.balance
 
   useScreenSpeech(

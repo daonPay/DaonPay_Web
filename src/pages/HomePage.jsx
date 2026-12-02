@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { disasterApi, fundApi, whitelistApi } from '../api/endpoints'
 import { useApi } from '../api/hooks'
+import { qk } from '../api/queryKeys'
 import { disasterType, placeCategory, won } from '../api/labels'
 import { useAuth } from '../auth/auth'
 import AccessBar from '../components/AccessBar'
@@ -22,9 +23,9 @@ export default function HomePage() {
 // 기본 화면 홈: ① 내 지원금 얼마? ② 어디서 쓰지? ③ 말로 찾기 — 꼭 필요한 것만
 function StandardHome() {
   const { isLoggedIn, user } = useAuth()
-  const fund = useApi(() => fundApi.me(), [], { enabled: isLoggedIn })
-  const places = useApi(() => whitelistApi.list({ page: 0, size: 4 }), [], { enabled: isLoggedIn })
-  const disasters = useApi(() => disasterApi.list({ status: 'ONGOING', page: 0, size: 1 }), [], { enabled: FEATURES.disasters })
+  const fund = useApi(qk.fund, () => fundApi.me(), { enabled: isLoggedIn })
+  const places = useApi(qk.whitelist({ page: 0, size: 4 }), () => whitelistApi.list({ page: 0, size: 4 }), { enabled: isLoggedIn })
+  const disasters = useApi(qk.disasters({ status: 'ONGOING', size: 1 }), () => disasterApi.list({ status: 'ONGOING', page: 0, size: 1 }), { enabled: FEATURES.disasters })
 
   // 화면 읽어 주기: 지금 홈에 보이는 내용
   useScreenSpeech(
