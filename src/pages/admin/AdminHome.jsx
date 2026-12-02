@@ -50,6 +50,19 @@ export default function AdminHome() {
         ))}
       </div>
 
+      <Link to="/admin/setup" className="group">
+        <Card className="flex flex-wrap items-center gap-4 bg-gradient-to-r from-brand to-sky-400 p-5 text-white transition-transform group-hover:-translate-y-0.5">
+          <span className="grid size-12 place-items-center rounded-[16px] bg-white/20">
+            <Icon name="magic" size={26} />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-t18 font-bold">시연 준비 한 번에</span>
+            <span className="text-t14 text-white/85">근처 실제 가게 등록, 단말기 발급, 체험 회원 지원금 지급을 버튼 하나로 해요.</span>
+          </div>
+          <Icon name="chevronRight" size={24} />
+        </Card>
+      </Link>
+
       <h2 className="mt-2 text-t18 font-bold text-ink-strong">시연 순서</h2>
       <div className="grid gap-3 md:grid-cols-2">
         {[

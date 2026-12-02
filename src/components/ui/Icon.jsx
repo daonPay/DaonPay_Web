@@ -187,6 +187,19 @@ const P = {
     </>
   ),
   mountain: <path d="m3 20 6.5-11 3.5 6 2.5-4L21 20H3Z" />,
+  magic: (
+    <>
+      <path d="m4 20 11-11M13 7l4 4" />
+      <path d="M19 3v4M17 5h4M8 3v2M7 4h2M20 13v2M19 14h2" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+    </>
+  ),
+  external: <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />,
 }
 
 export default function Icon({ name, size = 22, strokeWidth = 1.9, className = '' }) {

@@ -3,7 +3,12 @@
 //   다른 서버를 쓰려면 .env 파일에 VITE_API_BASE=https://서버주소/api 를 적어 주세요.
 // - 로그인 토큰이 있으면 Authorization: Bearer 헤더를 자동으로 붙여요.
 
+import { adoptHandoff } from '../lib/handoff'
+
 export const API_BASE = import.meta.env.VITE_API_BASE || '/api'
+
+// 시연 준비에서 '로그인된 새 탭'으로 열렸으면, 넘겨받은 로그인 정보를 이 탭에 먼저 넣어요
+adoptHandoff()
 
 // 로그인 정보는 탭마다 따로 가져요 (sessionStorage).
 // 한 브라우저에서 관리자 탭과 사용자 탭을 함께 열어도 서로의 로그인을 덮어쓰지 않아요.

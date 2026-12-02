@@ -15,6 +15,7 @@ import AdminImport from './pages/admin/AdminImport'
 import AdminLayout from './pages/admin/AdminLayout'
 import { AdminPlaceDetail, AdminPlaces } from './pages/admin/AdminPlaces'
 import AdminProposals from './pages/admin/AdminProposals'
+import AdminSetup from './pages/admin/AdminSetup'
 import AdminTerminals from './pages/admin/AdminTerminals'
 import { LoginPage, SignupPage } from './pages/auth/AuthPages'
 import { MyPage } from './pages/my/MyPages'
@@ -43,6 +44,7 @@ export default function App() {
               <Route path="places" element={<AdminPlaces />} />
               <Route path="places/:id" element={<AdminPlaceDetail />} />
               <Route path="import" element={<AdminImport />} />
+              <Route path="setup" element={<AdminSetup />} />
               <Route path="proposals" element={<AdminProposals />} />
               <Route path="funds" element={<AdminFunds />} />
               <Route path="terminals" element={<AdminTerminals />} />
