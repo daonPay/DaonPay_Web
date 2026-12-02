@@ -184,8 +184,9 @@ export function Field({ label, hint, error, children }) {
   )
 }
 
+// 누르기 전에도 칸이 잘 보이게: 흰 바탕 + 또렷한 테두리, 예시 글자도 너무 흐리지 않게 (고령층 피드백)
 export const inputCls =
-  'h-14 w-full rounded-[16px] border-2 border-transparent bg-surface px-4 text-t17 text-ink placeholder:text-placeholder focus:border-brand/50 focus:bg-white focus:outline-none'
+  'h-14 w-full rounded-[16px] border-2 border-[#c3cedf] bg-white px-4 text-t17 text-ink placeholder:text-[#7d8696] hover:border-sky-400 focus:border-brand focus:ring-4 focus:ring-brand/15 focus:outline-none'
 
 export function Input({ className = '', ...props }) {
   return <input className={`${inputCls} ${className}`} {...props} />
