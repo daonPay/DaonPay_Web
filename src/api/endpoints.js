@@ -122,6 +122,14 @@ export const disasterApi = {
   get: (id) => http.get(`/disasters/${id}`),
 }
 
+// 받을 수 있는 지원금 (행정안전부 공공서비스 혜택 정보를 서버가 정리해서 내려 줘요) — 요청서: docs/지원금조회API_요청서.md
+// list → { content: [{ serviceId, serviceName, summary, agency, supportType, field, deadline, conditions, match?, reasons?, missing?, failed? }], totalElements, totalPages }
+// get  → 위 + { purpose, target, criteria, content, applyMethod, documents, receptionAgency, contact, onlineUrl, detailUrl }
+export const benefitApi = {
+  list: (query) => http.get('/benefits', { query }),
+  get: (id, query) => http.get(`/benefits/${encodeURIComponent(id)}`, { query }),
+}
+
 export const programApi = {
   list: (query) => http.get('/support-programs', { query }),
   get: (id) => http.get(`/support-programs/${id}`),

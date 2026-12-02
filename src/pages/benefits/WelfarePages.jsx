@@ -1,0 +1,354 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { benefitApi } from '../../api/endpoints'
+import { useApi, usePaged } from '../../api/hooks'
+import { sentences, useScreenSpeech, useSettings } from '../../context/settings'
+import { MATCH, judge } from '../../lib/benefitMatch'
+import { loadProfile, profileQuery, saveProfile } from '../../lib/benefitProfile'
+import Icon from '../../components/ui/Icon'
+import { Button, Card, Choice, Empty, IconBox, MoreButton, Pill, Screen, Skeleton } from '../../components/ui/kit'
+
+// 받을 수 있는 지원금 찾기
+// ① 나이만 넣어도 바로 목록 (나이 기준)  ② '조건 더 넣기'로 성별·세대주·자녀·혼자 사는지까지 → 더 정확하게
+// 결과는 셋 중 하나: 받을 가능성 높음 / 확인 필요 / 해당 없음 (최종 판정은 담당 기관)
+
+const AGES = [60, 65, 70, 75, 80]
+const QUESTIONS = [
+  { key: 'gender', label: '성별', options: [['MALE', '남성'], ['FEMALE', '여성'], [null, '말 안 할래요']] },
+  { key: 'householder', label: '세대주인가요?', options: [[true, '네'], [false, '아니요'], [null, '잘 몰라요']] },
+  { key: 'hasChildren', label: '자녀가 있나요?', options: [[true, '있어요'], [false, '없어요'], [null, '말 안 할래요']] },
+  { key: 'livesAlone', label: '혼자 사세요?', options: [[true, '네'], [false, '아니요'], [null, '말 안 할래요']] },
+]
+const FILTERS = [
+  ['ok', '가능성 높음', 'check'],
+  ['check', '확인 필요까지', 'help'],
+  ['all', '전체', 'list'],
+]
+
+export function BenefitFindPage() {
+  const { senior } = useSettings()
+  const [profile, setProfileState] = useState(loadProfile)
+  const [more, setMore] = useState(() => QUESTIONS.some((q) => profile[q.key] != null))
+  const [filter, setFilter] = useState('check') // 처음엔 해당 없음만 빼고 보여 줘요
+  const set = (k, v) =>
+    setProfileState((p) => {
+      const next = { ...p, [k]: v }
+      saveProfile(next)
+      return next
+    })
+
+  const hasAge = profile.age != null
+  const query = profileQuery(profile)
+  const list = usePaged((page) => benefitApi.list({ ...query, page, size: 20 }), [JSON.stringify(query)], { enabled: hasAge })
+
+  const judged = list.items
+    .map((it) => ({ it, j: judge(profile, it) }))
+    .sort((a, b) => MATCH[a.j.result].order - MATCH[b.j.result].order)
+  const count = (r) => judged.filter((x) => x.j.result === r).length
+  const shown = judged.filter((x) => (filter === 'ok' ? x.j.result === 'LIKELY' : filter === 'check' ? x.j.result !== 'NOT_ELIGIBLE' : true))
+
+  useScreenSpeech(
+    !hasAge
+      ? sentences('받을 수 있는 지원금 찾기 화면이에요.', '먼저 나이를 골라 주세요. 나이에 맞는 지원금을 찾아 드려요.')
+      : list.loading && !list.items.length
+        ? null
+        : list.error
+          ? '지원금 정보를 아직 불러올 수 없어요.'
+          : sentences(
+              `만 ${profile.age}세 기준으로 찾았어요.`,
+              `받을 가능성이 높은 지원금은 ${count('LIKELY')}개, 확인이 필요한 지원금은 ${count('NEEDS_CHECK')}개예요.`,
+              judged[0] && `첫 번째는 ${judged[0].it.serviceName}이에요.`,
+              !more && '조건 더 넣기를 누르면 성별, 세대주, 자녀 조건까지 맞춰 볼 수 있어요.',
+            ),
+  )
+
+  return (
+    <Screen title="받을 수 있는 지원금" back>
+      {/* 내 조건 */}
+      <Card className="flex flex-col gap-5 p-5">
+        <div className="flex flex-col gap-3">
+          <span className="text-t18 font-bold text-ink-strong">나이 (만)</span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              aria-label="나이 한 살 줄이기"
+              onClick={() => set('age', Math.max(1, (profile.age ?? 66) - 1))}
+              className="grid size-14 shrink-0 place-items-center rounded-full bg-sky-50 text-t28 font-bold text-brand"
+            >
+              −
+            </button>
+            <label className="flex flex-1 items-baseline justify-center gap-1">
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={120}
+                value={profile.age ?? ''}
+                placeholder="?"
+                onChange={(e) => set('age', e.target.value === '' ? null : Math.min(120, Math.max(1, Number(e.target.value))))}
+                aria-label="나이"
+                className="w-24 bg-transparent text-center text-t44 font-bold text-ink-strong outline-none placeholder:text-sky-200"
+              />
+              <span className="text-t20 font-bold text-sub">세</span>
+            </label>
+            <button
+              type="button"
+              aria-label="나이 한 살 늘리기"
+              onClick={() => set('age', Math.min(120, (profile.age ?? 64) + 1))}
+              className="grid size-14 shrink-0 place-items-center rounded-full bg-sky-50 text-brand"
+            >
+              <Icon name="plus" size={28} />
+            </button>
+          </div>
+          <div className="grid grid-cols-5 gap-1.5">
+            {AGES.map((a) => (
+              <button
+                key={a}
+                type="button"
+                onClick={() => set('age', a)}
+                className={`h-11 rounded-[12px] text-t16 font-bold ${profile.age === a ? 'bg-brand text-white' : 'bg-sky-50 text-brand'}`}
+              >
+                {a}세
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {more ? (
+          QUESTIONS.map((q) => (
+            <div key={q.key} className="flex flex-col gap-2">
+              <span className="text-t16 font-bold text-ink">{q.label}</span>
+              <div className="grid grid-cols-3 gap-2">
+                {q.options.map(([v, label]) => (
+                  <Choice key={label} on={profile[q.key] === v} onClick={() => set(q.key, v)} className={senior ? '!text-t17' : '!text-t15'}>
+                    {label}
+                  </Choice>
+                ))}
+              </div>
+            </div>
+          ))
+        ) : (
+          <button
+            type="button"
+            onClick={() => setMore(true)}
+            className="flex h-14 items-center justify-center gap-2 rounded-[16px] bg-sky-50 text-t17 font-bold text-brand"
+          >
+            <Icon name="plus" size={22} /> 조건 더 넣기 (성별·세대주·자녀)
+          </button>
+        )}
+        <p className="flex gap-1.5 text-t13 leading-relaxed text-mute">
+          <Icon name="info" size={16} className="mt-0.5" />
+          넣은 조건은 이 기기에만 저장해요. 소득·재산은 묻지 않아서, 그런 기준이 있는 지원금은 ‘확인 필요’로 보여요.
+        </p>
+      </Card>
+
+      {/* 결과 */}
+      {!hasAge ? (
+        <Empty icon="search" title="나이를 먼저 골라 주세요" desc="나이에 맞는 지원금부터 찾아 드려요." />
+      ) : list.error ? (
+        <Empty
+          icon="alert"
+          title="지원금 정보를 아직 불러올 수 없어요"
+          desc={list.error.status === 404 || list.error.status >= 500 ? '지원금 조회 서버를 준비하고 있어요. 잠시 후 다시 봐 주세요.' : list.error.message}
+          action={
+            <Button variant="sky" size="md" icon="refresh" onClick={list.reload}>
+              다시 불러오기
+            </Button>
+          }
+        />
+      ) : list.loading && !list.items.length ? (
+        <Skeleton rows={4} />
+      ) : (
+        <>
+          <div className="grid grid-cols-3 gap-1 rounded-[16px] bg-white p-1 ring-1 ring-sky-100" role="tablist" aria-label="결과 나눠 보기">
+            {FILTERS.map(([k, label]) => {
+              const n = k === 'ok' ? count('LIKELY') : k === 'check' ? count('LIKELY') + count('NEEDS_CHECK') : judged.length
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === k}
+                  onClick={() => setFilter(k)}
+                  className={`flex h-12 items-center justify-center gap-1 rounded-[12px] text-t15 font-bold ${filter === k ? 'bg-brand text-white' : 'text-sub'}`}
+                >
+                  {label}
+                  <span className={filter === k ? 'text-white/80' : 'text-mute'}>{n}</span>
+                </button>
+              )
+            })}
+          </div>
+          {shown.length === 0 ? (
+            <Empty
+              icon="search"
+              title={filter === 'ok' ? '받을 가능성이 높은 지원금이 아직 없어요' : '찾은 지원금이 없어요'}
+              desc={filter === 'ok' ? '‘확인 필요’를 눌러 보세요. 조건을 더 넣으면 더 정확해져요.' : '나이를 바꿔 보세요.'}
+            />
+          ) : (
+            <div className="flex flex-col gap-3">
+              {shown.map(({ it, j }) => (
+                <BenefitCard key={it.serviceId} it={it} j={j} />
+              ))}
+              <MoreButton list={list} />
+            </div>
+          )}
+          <p className="px-1 text-t13 leading-relaxed text-mute">자료: 행정안전부 대한민국 공공서비스(혜택) 정보. 최종 대상 여부는 담당 기관에서 정해요.</p>
+        </>
+      )}
+    </Screen>
+  )
+}
+
+function MatchPill({ result, big }) {
+  const m = MATCH[result]
+  return (
+    <Pill tone={m.tone} className={`gap-1 ${big ? '!px-3.5 !py-1.5 !text-t15' : ''}`}>
+      <Icon name={m.icon} size={big ? 16 : 14} />
+      {m.label}
+    </Pill>
+  )
+}
+
+function BenefitCard({ it, j }) {
+  return (
+    <Link to={`/welfare/${encodeURIComponent(it.serviceId)}`} className="group">
+      <Card className={`flex flex-col gap-2.5 p-5 transition-colors group-hover:bg-sky-50/40 ${j.result === 'NOT_ELIGIBLE' ? 'opacity-60' : ''}`}>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <MatchPill result={j.result} />
+          {it.supportType && <Pill tone="sky">{it.supportType}</Pill>}
+        </div>
+        <span className="text-t18 leading-snug font-bold text-ink-strong">{it.serviceName}</span>
+        {it.summary && <span className="line-clamp-2 text-t15 leading-relaxed text-sub">{it.summary}</span>}
+        <span className="flex items-center justify-between gap-2 text-t14 text-mute">
+          <span className="truncate">{[it.agency, it.deadline].filter(Boolean).join(' · ')}</span>
+          <Icon name="chevronRight" size={18} className="shrink-0 text-sky-400" />
+        </span>
+      </Card>
+    </Link>
+  )
+}
+
+// 지원금 상세
+export function BenefitInfoPage() {
+  const { id } = useParams()
+  const { speak } = useSettings()
+  const [profile] = useState(loadProfile)
+  const query = profileQuery(profile)
+  const d = useApi(() => benefitApi.get(id, query), [id, JSON.stringify(query)])
+  const it = d.data
+  const j = it ? judge(profile, it) : null
+
+  const SECTIONS = it
+    ? [
+        ['누가 받나요', it.target],
+        ['무엇을 받나요', it.content],
+        ['선정 기준', it.criteria],
+        ['신청 방법', it.applyMethod],
+        ['신청 기한', it.deadline],
+        ['필요한 서류', it.documents],
+        ['접수하는 곳', it.receptionAgency],
+        ['문의', it.contact],
+      ].filter(([, v]) => v)
+    : []
+  const phone = it?.contact?.match(/\d{2,4}-\d{3,4}-\d{4}|\b1\d{2,3}(-\d{4})?\b/)?.[0]
+  const applyUrl = it?.onlineUrl || it?.detailUrl
+
+  const readAll = () =>
+    it &&
+    speak(
+      sentences(
+        `${it.serviceName}이에요.`,
+        j && `${MATCH[j.result].label}이에요.`,
+        j?.missing?.length && `확인이 필요한 것은 ${j.missing.join(', ')}이에요.`,
+        ...SECTIONS.slice(0, 4).map(([t, v]) => `${t}. ${v}`),
+      ),
+    )
+
+  useScreenSpeech(
+    it
+      ? sentences(
+          `${it.serviceName} 지원금이에요.`,
+          j && `${MATCH[j.result].label}이에요.`,
+          it.summary,
+          '전체 읽어 주기 버튼을 누르면 자세한 내용을 읽어 드려요.',
+        )
+      : null,
+  )
+
+  return (
+    <Screen title="지원금 자세히" back>
+      {d.loading && !it ? (
+        <Skeleton rows={4} />
+      ) : d.error ? (
+        <Empty icon="alert" title="지원금 정보를 불러오지 못했어요" desc={d.error.message} />
+      ) : (
+        it && (
+          <>
+            <Card className="flex flex-col gap-3 p-5">
+              <div className="flex flex-wrap gap-1.5">
+                <MatchPill result={j.result} big />
+                {it.supportType && <Pill tone="sky">{it.supportType}</Pill>}
+              </div>
+              <h2 className="text-t24 leading-snug font-bold text-ink-strong">{it.serviceName}</h2>
+              {(it.purpose || it.summary) && <p className="text-t16 leading-relaxed text-ink">{it.purpose || it.summary}</p>}
+              <p className="text-t14 text-sub">{it.agency}</p>
+              <Button variant="sky" size="md" icon="volume" onClick={readAll} data-no-speak className="self-start">
+                전체 읽어 주기
+              </Button>
+            </Card>
+
+            {/* 왜 이렇게 판정했는지 */}
+            {(j.ok.length > 0 || j.missing.length > 0 || j.fail.length > 0) && (
+              <Card className="flex flex-col gap-2.5 p-5">
+                <h2 className="text-t17 font-bold text-ink-strong">내 조건과 맞춰 봤어요</h2>
+                {j.fail.map((t) => (
+                  <Reason key={t} tone="danger" icon="x" text={t} />
+                ))}
+                {j.ok.map((t) => (
+                  <Reason key={t} tone="ok" icon="check" text={t} />
+                ))}
+                {j.missing.map((t) => (
+                  <Reason key={t} tone="warn" icon="help" text={`${t} — 담당 기관에 확인해 주세요`} />
+                ))}
+              </Card>
+            )}
+
+            {SECTIONS.map(([t, v]) => (
+              <Card key={t} className="flex flex-col gap-2 p-5">
+                <h2 className="text-t17 font-bold text-ink-strong">{t}</h2>
+                <p className="text-t16 leading-relaxed whitespace-pre-line text-ink">{v}</p>
+              </Card>
+            ))}
+
+            <div className="flex flex-col gap-2">
+              {applyUrl && (
+                <a
+                  href={applyUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex h-14 items-center justify-center gap-2 rounded-[16px] bg-brand text-t17 font-bold text-white"
+                >
+                  <Icon name="external" size={22} /> 정부24에서 자세히 보고 신청하기
+                </a>
+              )}
+              {phone && (
+                <a href={`tel:${phone}`} className="flex h-14 items-center justify-center gap-2 rounded-[16px] bg-sky-50 text-t17 font-bold text-brand">
+                  <Icon name="phone" size={22} /> {phone} 전화로 묻기
+                </a>
+              )}
+            </div>
+          </>
+        )
+      )}
+    </Screen>
+  )
+}
+
+function Reason({ tone, icon, text }) {
+  return (
+    <p className="flex items-start gap-2.5 text-t15 leading-snug text-ink">
+      <IconBox name={icon} tone={tone} size="sm" />
+      <span className="pt-1">{text}</span>
+    </p>
+  )
+}

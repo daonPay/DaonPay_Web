@@ -19,6 +19,7 @@ import AdminSetup from './pages/admin/AdminSetup'
 import AdminTerminals from './pages/admin/AdminTerminals'
 import { LoginPage, SignupPage } from './pages/auth/AuthPages'
 import { MyPage } from './pages/my/MyPages'
+import { BenefitFindPage, BenefitInfoPage } from './pages/benefits/WelfarePages'
 import { FundHistoryPage } from './pages/my/FundHistoryPage'
 import { PlaceDetailPage, PlacesPage } from './pages/places/PlacePages'
 import PayPage from './pages/qr/PayPage'
@@ -62,6 +63,9 @@ export default function App() {
               <Route path="pay/:code" element={<PayPage />} />
               <Route path="my" element={<MyPage />} />
               <Route path="my/fund" element={<FundHistoryPage />} />
+              {/* 받을 수 있는 지원금 찾기 (공공서비스 혜택 + 내 조건 3단계 판정) */}
+              <Route path="welfare" element={<BenefitFindPage />} />
+              <Route path="welfare/:id" element={<BenefitInfoPage />} />
               {/* 서버에 API가 생기면 config/features.js 에서 켜요 */}
               {FEATURES.benefits && (
                 <>

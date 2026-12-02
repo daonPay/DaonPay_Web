@@ -1,0 +1,97 @@
+// 지원금(공공서비스 혜택) 자격 맞춰 보기 — 3값 판정
+//
+// 개인이 받을 수 있는지 예/아니오로 알려 주는 공개 API는 없어요. (소득·재산 같은 개인 정보는 행정기관만 가져요)
+// 그래서 [공개 API의 서비스 조건] + [사용자가 직접 넣은 내 조건]을 맞춰 보고, 셋 중 하나로만 알려 줘요.
+//   LIKELY       받을 가능성 높음 : 코드로 된 조건을 모두 충족
+//   NEEDS_CHECK  확인 필요        : 내가 넣지 않은 조건이 있거나, 선정기준이 글로만 되어 있음(소득·재산 등)
+//   NOT_ELIGIBLE 해당 없음        : 분명히 맞지 않음 (예: 34세까지인데 나는 70세)
+// 최종 판정은 담당 기관이 해요. 앱은 후보를 추려서 신청 화면으로 이어 주는 역할이에요.
+//
+// 조건 평가 규칙 (4차 멘토링 참고자료)
+//   - 한 종류 안에서는 OR : 남성·여성 둘 다 표시되어 있으면 둘 중 하나만 맞아도 돼요
+//   - 종류끼리는 AND      : 나이 조건과 가구 조건은 둘 다 맞아야 해요
+//   - 표시가 하나도 없으면 그 조건은 제한이 없는 걸로 봐요
+//
+// conditions (서버가 행정안전부 supportConditions 를 정리해서 내려 주는 모양)
+//   ageMin, ageMax         : JA0110, JA0111 (대상 연령)
+//   genders                : ['MALE'] (JA0101) / ['FEMALE'] (JA0102) / 둘 다 또는 빈 배열이면 제한 없음
+//   households             : 가구 조건 코드 ['MULTI_CHILD'(JA0411), 'SINGLE_PARENT'(JA0403), 'SINGLE'(JA0404), ...]
+//   incomeLimited          : 중위소득 구간(JA0201~0205) 중 일부만 표시됨 → 소득 확인 필요
+//   statuses               : 특정 신분만 (장애인 JA0328, 국가보훈 JA0329, 농업인 JA0313 등) → 확인 필요
+//   householderRequired    : 선정기준 글에 '세대주'가 있음 (코드가 없어서 글에서 찾음)
+//   textCriteria           : 그 밖에 글로만 된 기준 (예: '재산 기준')
+//
+// profile (사용자가 넣는 내 조건, 모르면 null)
+//   age(숫자), gender('MALE'|'FEMALE'), householder(true/false), hasChildren(true/false), livesAlone(true/false)
+
+export const MATCH = {
+  LIKELY: { label: '받을 가능성 높음', tone: 'ok', icon: 'check', order: 0 },
+  NEEDS_CHECK: { label: '확인 필요', tone: 'warn', icon: 'help', order: 1 },
+  NOT_ELIGIBLE: { label: '해당 없음', tone: 'gray', icon: 'x', order: 2 },
+}
+
+const HOUSEHOLD = {
+  MULTI_CHILD: { label: '자녀가 많은 가구', needs: 'hasChildren' },
+  SINGLE_PARENT: { label: '한부모·조손 가구', needs: 'hasChildren' },
+  SINGLE: { label: '혼자 사는 가구', needs: 'livesAlone' },
+}
+
+export function evaluate(profile = {}, c = {}) {
+  const ok = [] // 맞는 조건
+  const missing = [] // 확인이 필요한 조건
+  const fail = [] // 맞지 않는 조건
+  const has = (v) => v !== null && v !== undefined && v !== ''
+
+  // 나이
+  if (has(c.ageMin) || has(c.ageMax)) {
+    const range = has(c.ageMin) && has(c.ageMax) ? `만 ${c.ageMin}~${c.ageMax}세` : has(c.ageMin) ? `만 ${c.ageMin}세 이상` : `만 ${c.ageMax}세 이하`
+    if (!has(profile.age)) missing.push(`나이 (${range})`)
+    else if ((has(c.ageMin) && profile.age < c.ageMin) || (has(c.ageMax) && profile.age > c.ageMax)) fail.push(`나이가 맞지 않아요 (${range})`)
+    else ok.push(`나이가 맞아요 (${range})`)
+  }
+
+  // 성별 (둘 다 표시 = 제한 없음)
+  const g = (c.genders ?? []).filter(Boolean)
+  if (g.length === 1) {
+    const label = g[0] === 'MALE' ? '남성' : '여성'
+    if (!profile.gender) missing.push(`성별 (${label}만)`)
+    else if (profile.gender !== g[0]) fail.push(`${label}만 받을 수 있어요`)
+    else ok.push(`성별이 맞아요 (${label})`)
+  }
+
+  // 가구 조건 (한 종류 안에서는 OR: 하나라도 맞으면 돼요)
+  const hs = (c.households ?? []).filter((k) => HOUSEHOLD[k])
+  if (hs.length) {
+    const labels = hs.map((k) => HOUSEHOLD[k].label).join(' 또는 ')
+    const answers = hs.map((k) => profile[HOUSEHOLD[k].needs])
+    if (answers.some((a) => a === true)) {
+      // 자녀가 있다고 해도 '다자녀'·'한부모' 여부까지는 몰라서, 혼자 사는 가구만 바로 맞다고 봐요
+      if (hs.some((k) => k === 'SINGLE' && profile.livesAlone === true)) ok.push(`가구 조건이 맞아요 (${labels})`)
+      else missing.push(`가구 조건 (${labels})`)
+    } else if (answers.every((a) => a === false)) fail.push(`가구 조건이 맞지 않아요 (${labels})`)
+    else missing.push(`가구 조건 (${labels})`)
+  }
+
+  // 세대주 (코드가 없고 선정기준 글에만 있어요)
+  if (c.householderRequired) {
+    if (profile.householder === false) missing.push('세대주 조건 (선정기준에 세대주가 있어요)')
+    else if (profile.householder === true) ok.push('세대주예요')
+    else missing.push('세대주인지')
+  }
+
+  // 소득·신분·그 밖의 글 기준은 앱에서 알 수 없어요
+  if (c.incomeLimited) missing.push('소득 기준')
+  for (const s of c.statuses ?? []) missing.push(s)
+  for (const t of c.textCriteria ?? []) missing.push(t)
+
+  const result = fail.length ? 'NOT_ELIGIBLE' : missing.length ? 'NEEDS_CHECK' : 'LIKELY'
+  return { result, ok, missing, fail }
+}
+
+// 서버가 판정까지 해 주면 그걸 쓰고, 없으면 앱에서 맞춰 봐요
+export function judge(profile, item) {
+  if (item?.match && MATCH[item.match]) {
+    return { result: item.match, ok: item.reasons ?? [], missing: item.missing ?? [], fail: item.failed ?? [] }
+  }
+  return evaluate(profile, item?.conditions)
+}

@@ -45,7 +45,7 @@ function StandardHome() {
             fund.data?.noWallet && '아직 받은 지원금이 없어요.',
             fund.data && '지원금 칸을 누르면 어떤 지원금인지와 쓴 내역을 자세히 볼 수 있어요.',
             '그 아래에 QR 결제 버튼과 사용처 보기 버튼이 있어요.',
-            '사용처, 약국, 대피소 바로가기와 말로 찾기 버튼도 있어요.',
+            '사용처, 약국, 대피소 바로가기와 말로 찾기, 받을 수 있는 지원금 찾기 버튼도 있어요.',
             places.data?.content?.length > 0 && `지금 쓸 수 있는 곳은 ${listOut(places.data.content.map((p) => p.name))}이에요.`,
           ),
   )
@@ -158,14 +158,17 @@ function StandardHome() {
       {/* ③ 말로 찾기 */}
       <VoiceAsk />
 
-      {/* 지원금 찾기 (서버 준비되면 FEATURES.benefits 켜기) */}
-      {FEATURES.benefits && (
-        <Link to="/find" className="flex items-center gap-4 rounded-[24px] bg-brand px-5 py-5 text-white">
-          <Icon name="search" size={28} />
-          <span className="flex-1 text-t18 font-bold">내 지원금 찾기</span>
-          <Icon name="chevronRight" size={24} />
-        </Link>
-      )}
+      {/* 받을 수 있는 지원금 찾기 */}
+      <Link to="/welfare" className="flex items-center gap-4 rounded-[24px] bg-gradient-to-r from-brand to-sky-400 px-5 py-5 text-white">
+        <span className="grid size-12 place-items-center rounded-[16px] bg-white/20">
+          <Icon name="search" size={26} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-t18 font-bold">받을 수 있는 지원금 찾기</span>
+          <span className="text-t14 text-white/85">나이만 넣으면 맞는 지원금을 찾아 드려요</span>
+        </span>
+        <Icon name="chevronRight" size={24} />
+      </Link>
 
       {/* 지금 쓸 수 있는 곳 */}
       {isLoggedIn && (
