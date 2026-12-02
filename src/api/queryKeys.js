@@ -5,6 +5,7 @@
 export const qk = {
   fund: ['fund', 'me'],
   fundHistory: ['fund', 'history'],
+  fundGrants: ['fund', 'grants'],
 
   places: (filter = {}) => ['places', 'list', filter],
   place: (id) => ['places', 'detail', String(id)],

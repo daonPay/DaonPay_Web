@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { benefitApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
-import { INCOME_BRACKETS, REGIONS, incomeLabel, shortRegion } from '../../api/labels'
+import { INCOME_BRACKETS, REGIONS, date, incomeLabel, shortRegion, won } from '../../api/labels'
 import { useAuth } from '../../auth/auth'
 import { qk } from '../../api/queryKeys'
 import { sentences, useScreenSpeech, useSettings } from '../../context/settings'
-import { MATCH, judge } from '../../lib/benefitMatch'
+import { MATCH, conditionRows, findReceived, judge } from '../../lib/benefitMatch'
+import { useMyGrants } from '../../lib/myGrants'
 import { useShallow } from 'zustand/react/shallow'
 import { pickProfile, profileQuery, useBenefitProfile } from '../../lib/benefitProfile'
 import Icon from '../../components/ui/Icon'
@@ -244,7 +245,7 @@ export function BenefitFindPage() {
   )
 }
 
-function MatchPill({ result, big }) {
+export function MatchPill({ result, big }) {
   const m = MATCH[result]
   return (
     <Pill tone={m.tone} className={`gap-1 ${big ? '!px-3.5 !py-1.5 !text-t15' : ''}`}>
@@ -254,12 +255,18 @@ function MatchPill({ result, big }) {
   )
 }
 
-function BenefitCard({ it, j, rec }) {
+// 지원금 한 장 (목록) — j: 판정 결과(없으면 표시 안 함), rec: 회원 맞춤, received: 이미 받은 지원금
+export function BenefitCard({ it, j, rec, received }) {
   return (
-    <Link to={`/welfare/${encodeURIComponent(it.serviceId)}`} className="group">
-      <Card className={`flex flex-col gap-2.5 p-5 transition-colors group-hover:bg-sky-50/40 ${j.result === 'NOT_ELIGIBLE' ? 'opacity-60' : ''}`}>
+    <Link to={`/benefits/${encodeURIComponent(it.serviceId)}`} className="group">
+      <Card className={`flex flex-col gap-2.5 p-5 transition-colors group-hover:bg-sky-50/40 ${j?.result === 'NOT_ELIGIBLE' ? 'opacity-60' : ''}`}>
         <div className="flex flex-wrap items-center gap-1.5">
-          <MatchPill result={j.result} />
+          {received && (
+            <Pill tone="brand" className="gap-1">
+              <Icon name="gift" size={14} /> 받은 지원금
+            </Pill>
+          )}
+          {j && <MatchPill result={j.result} />}
           {rec && <Pill tone="brand">회원 맞춤</Pill>}
           {it.supportType && <Pill tone="sky">{it.supportType}</Pill>}
         </div>
@@ -282,19 +289,12 @@ export function BenefitInfoPage() {
   const d = useApi(qk.benefit(id), () => benefitApi.get(id))
   const it = d.data
   const j = it ? judge(profile, it) : null
+  const rows = it ? conditionRows(profile, it.conditions) : []
+  const mine = useMyGrants()
+  const received = it ? findReceived(mine.data?.grants, it) : null
 
-  // 서버가 대상 설명(target)을 아직 안 주면, 조건으로 풀어서 보여 줘요
-  const c = it?.conditions ?? {}
-  const who = it
-    ? it.target ||
-      [
-        c.region && (c.region === 'ALL' ? '전국 누구나' : `${c.region}에 사는 분`),
-        c.ageMin != null || c.ageMax != null ? `만 ${c.ageMin ?? 0}~${c.ageMax ?? ''}세`.replace(/~세$/, '세 이상') : null,
-        c.maxIncome && `소득 구간 ‘${incomeLabel(c.maxIncome)}’까지`,
-      ]
-        .filter(Boolean)
-        .join(', ')
-    : ''
+  // 받는 조건은 아래 '받는 조건' 표로 보여 줘요. 서버가 대상 설명 글(target)을 주면 그것도 함께 보여 줘요.
+  const who = it?.target ?? ''
   const SECTIONS = it
     ? [
         ['누가 받나요', who],
@@ -315,8 +315,9 @@ export function BenefitInfoPage() {
     speak(
       sentences(
         `${it.serviceName}이에요.`,
+        received && `이미 받은 지원금이에요. ${won(received.amount)}을 받았어요.`,
         j && `${MATCH[j.result].label}이에요.`,
-        j?.missing?.length && `확인이 필요한 것은 ${j.missing.join(', ')}이에요.`,
+        ...rows.map((r) => `${r.label}은 ${r.rule}이에요. ${r.status === 'ok' ? '맞아요.' : r.status === 'fail' ? '맞지 않아요.' : '확인이 필요해요.'}`),
         ...SECTIONS.slice(0, 4).map(([t, v]) => `${t}. ${v}`),
       ),
     )
@@ -325,7 +326,9 @@ export function BenefitInfoPage() {
     it
       ? sentences(
           `${it.serviceName} 지원금이에요.`,
+          received && '이미 받은 지원금이에요.',
           j && `${MATCH[j.result].label}이에요.`,
+          rows.length > 0 && `받는 조건은 ${rows.length}가지예요.`,
           it.summary,
           '전체 읽어 주기 버튼을 누르면 자세한 내용을 읽어 드려요.',
         )
@@ -341,6 +344,7 @@ export function BenefitInfoPage() {
       ) : (
         it && (
           <>
+            {received && <ReceivedBanner g={received} />}
             <Card className="flex flex-col gap-3 p-5">
               <div className="flex flex-wrap gap-1.5">
                 <MatchPill result={j.result} big />
@@ -354,21 +358,8 @@ export function BenefitInfoPage() {
               </Button>
             </Card>
 
-            {/* 왜 이렇게 판정했는지 */}
-            {(j.ok.length > 0 || j.missing.length > 0 || j.fail.length > 0) && (
-              <Card className="flex flex-col gap-2.5 p-5">
-                <h2 className="text-t17 font-bold text-ink-strong">내 조건과 맞춰 봤어요</h2>
-                {j.fail.map((t) => (
-                  <Reason key={t} tone="danger" icon="x" text={t} />
-                ))}
-                {j.ok.map((t) => (
-                  <Reason key={t} tone="ok" icon="check" text={t} />
-                ))}
-                {j.missing.map((t) => (
-                  <Reason key={t} tone="warn" icon="help" text={`${t} — 담당 기관에 확인해 주세요`} />
-                ))}
-              </Card>
-            )}
+            {/* 받는 조건: 조건마다 기준 · 내 정보 · 결과 */}
+            <ConditionTable rows={rows} />
 
             {SECTIONS.map(([t, v]) => (
               <Card key={t} className="flex flex-col gap-2 p-5">
@@ -401,11 +392,71 @@ export function BenefitInfoPage() {
   )
 }
 
-function Reason({ tone, icon, text }) {
+const STATUS = {
+  ok: { label: '맞아요', icon: 'check', tone: 'ok' },
+  fail: { label: '안 맞아요', icon: 'x', tone: 'danger' },
+  missing: { label: '확인 필요', icon: 'help', tone: 'warn' },
+}
+
+// 받는 조건 표: 한 조건씩 카드 한 줄 (좁은 화면·큰 글씨에서도 안 깨지게 표 대신 줄 단위로)
+function ConditionTable({ rows }) {
+  const missing = rows.some((r) => r.status === 'missing' && ['age', 'region', 'income', 'gender', 'household', 'householder'].includes(r.key))
   return (
-    <p className="flex items-start gap-2.5 text-t15 leading-snug text-ink">
-      <IconBox name={icon} tone={tone} size="sm" />
-      <span className="pt-1">{text}</span>
-    </p>
+    <Card className="flex flex-col gap-1 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-t18 font-bold text-ink-strong">받는 조건</h2>
+        {rows.length > 0 && (
+          <span className="text-t14 text-sub">
+            {rows.length}가지 중 <b className="text-ok">{rows.filter((r) => r.status === 'ok').length}가지</b> 맞아요
+          </span>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <p className="pt-2 text-t16 leading-relaxed text-ink">따로 정해진 조건이 없어요. 자세한 기준은 담당 기관에 확인해 주세요.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-sky-50">
+          {rows.map((r) => {
+            const st = STATUS[r.status]
+            return (
+              <li key={r.key} className="flex items-center gap-3 py-3.5">
+                <IconBox name={st.icon} tone={st.tone} size="sm" />
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-t14 font-bold text-sub">{r.label}</span>
+                  <span className="text-t17 leading-snug font-bold text-ink-strong">{r.rule}</span>
+                  <span className="text-t14 text-sub">내 정보: {r.mine}</span>
+                </div>
+                <Pill tone={st.tone} className="shrink-0">
+                  {st.label}
+                </Pill>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {missing && (
+        <Link to="/welfare" className="mt-1 flex h-12 items-center justify-center gap-1.5 rounded-[14px] bg-sky-50 text-t16 font-bold text-brand">
+          <Icon name="user" size={20} /> 내 정보 넣고 다시 맞춰 보기
+        </Link>
+      )}
+      <p className="pt-2 text-t13 leading-relaxed text-mute">앱이 내 정보와 맞춰 본 결과예요. 최종 대상 여부는 담당 기관에서 정해요.</p>
+    </Card>
+  )
+}
+
+function ReceivedBanner({ g }) {
+  return (
+    <Link to="/benefits?tab=received" className="flex items-center gap-3 rounded-[20px] bg-brand px-5 py-4 text-white">
+      <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-white/20">
+        <Icon name="gift" size={24} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-t17 font-bold">이미 받은 지원금이에요</span>
+        <span className="text-t14 text-white/85">
+          {won(g.amount)} 받음{g.grantedAt ? ` · ${date(g.grantedAt)}` : ''}
+          {g.expiresAt ? ` · ${date(g.expiresAt)}까지 사용` : ''}
+        </span>
+      </span>
+      <Icon name="chevronRight" size={22} />
+    </Link>
   )
 }

@@ -78,6 +78,7 @@ export function MyPage() {
       )}
 
       <List>
+        <Row to="/benefits" icon="gift" title="지원금 목록" desc="받을 수 있는 지원금 · 받은 지원금 · 받는 조건" />
         <Row to="/qr" icon="qr" title="QR 결제" desc="가게에서 보여 주기" />
         <Row to="/places" icon="store" title="사용처" desc="지원금을 쓸 수 있는 가게 · 약국" />
         <Row to="/shelters" icon="shield" tone="point" title="대피소" desc="가까운 대피소 찾기" />

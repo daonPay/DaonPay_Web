@@ -115,3 +115,76 @@ export function judge(profile, item) {
   }
   return evaluate(profile, item?.conditions)
 }
+
+// ── 상세 조건 표 ─────────────────────────────
+// 지원금 상세에서 조건마다 한 줄씩: 무슨 조건 · 기준 · 내 정보 · 결과
+//   status: 'ok'(맞아요) | 'fail'(안 맞아요) | 'missing'(내 정보가 없거나 앱이 알 수 없어요)
+// 판정 규칙은 evaluate()와 같아요. 화면에 표로 보여 주려고 조건별로 나눠 돌려줘요.
+const GENDER = { MALE: '남성', FEMALE: '여성' }
+const ageRule = (c) =>
+  c.ageMin != null && c.ageMax != null ? `만 ${c.ageMin}~${c.ageMax}세` : c.ageMin != null ? `만 ${c.ageMin}세 이상` : `만 ${c.ageMax}세 이하`
+
+export function conditionRows(profile = {}, c = {}) {
+  const rows = []
+  const has = (v) => v !== null && v !== undefined && v !== ''
+  const row = (key, label, rule, mine, status) => rows.push({ key, label, rule, mine: has(mine) ? mine : '모름', status })
+
+  if (has(c.ageMin) || has(c.ageMax)) {
+    const out = has(profile.age) && ((has(c.ageMin) && profile.age < c.ageMin) || (has(c.ageMax) && profile.age > c.ageMax))
+    row('age', '나이', ageRule(c), has(profile.age) ? `만 ${profile.age}세` : null, !has(profile.age) ? 'missing' : out ? 'fail' : 'ok')
+  }
+  if (c.region) {
+    const all = c.region === 'ALL'
+    row(
+      'region',
+      '사는 곳',
+      all ? '전국 어디나' : `${shortRegion(c.region)}만`,
+      profile.region ? shortRegion(profile.region) : null,
+      all ? 'ok' : !profile.region ? 'missing' : profile.region === c.region ? 'ok' : 'fail',
+    )
+  }
+  if (c.maxIncome) {
+    row(
+      'income',
+      '소득 구간',
+      `‘${incomeLabel(c.maxIncome)}’까지`,
+      profile.incomeBracket ? incomeLabel(profile.incomeBracket) : null,
+      !profile.incomeBracket ? 'missing' : incomeRank(profile.incomeBracket) > incomeRank(c.maxIncome) ? 'fail' : 'ok',
+    )
+  }
+  const g = (c.genders ?? []).filter(Boolean)
+  if (g.length === 1) {
+    row('gender', '성별', `${GENDER[g[0]]}만`, GENDER[profile.gender], !profile.gender ? 'missing' : profile.gender === g[0] ? 'ok' : 'fail')
+  }
+  const hs = (c.households ?? []).filter((k) => HOUSEHOLD[k])
+  if (hs.length) {
+    const answers = hs.map((k) => profile[HOUSEHOLD[k].needs])
+    const ok = hs.some((k) => k === 'SINGLE' && profile.livesAlone === true)
+    row(
+      'household',
+      '가구',
+      hs.map((k) => HOUSEHOLD[k].label).join(' 또는 '),
+      profile.livesAlone === true ? '혼자 살아요' : profile.hasChildren === true ? '자녀가 있어요' : answers.every((a) => a === false) ? '해당 없음' : null,
+      ok ? 'ok' : answers.length && answers.every((a) => a === false) ? 'fail' : 'missing',
+    )
+  }
+  if (c.householderRequired) {
+    row('householder', '세대주', '세대주', profile.householder === true ? '세대주예요' : profile.householder === false ? '세대주가 아니에요' : null, profile.householder === true ? 'ok' : 'missing')
+  }
+  if (c.incomeLimited) row('incomeLimited', '소득 기준', '정해진 소득 이하', null, 'missing')
+  for (const s of c.statuses ?? []) row(`status-${s}`, '대상', s, null, 'missing')
+  for (const t of c.textCriteria ?? []) row(`text-${t}`, '그 밖의 기준', t, null, 'missing')
+  return rows
+}
+
+// 이미 받은 지원금인지 (받은 내역의 지원금 이름과 지원사업 이름을 띄어쓰기 빼고 비교해요)
+// 서버가 받은 내역에 지원사업 번호(programId)를 주면 그걸 먼저 써요.
+const norm = (s) => String(s ?? '').replace(/\s+/g, '')
+export function findReceived(grants = [], program) {
+  if (!program) return null
+  return (
+    grants.find((g) => g.programId != null && String(g.programId) === String(program.serviceId)) ??
+    grants.find((g) => norm(g.programName) && norm(g.programName) === norm(program.serviceName)) ??
+    null
+  )
+}

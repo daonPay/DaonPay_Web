@@ -5,7 +5,6 @@ import SettingsProvider from './context/SettingsProvider'
 import HomePage from './pages/HomePage'
 import NotFoundPage from './pages/NotFoundPage'
 import { ApplicationDetailPage, ApplicationsPage } from './pages/benefits/ApplicationsPage'
-import BenefitDetailPage from './pages/benefits/BenefitDetailPage'
 import BenefitsPage from './pages/benefits/BenefitsPage'
 import FindPage from './pages/benefits/FindPage'
 import AdminFunds from './pages/admin/AdminFunds'
@@ -63,14 +62,15 @@ export default function App() {
             <Route path="pay/:code" element={<PayPage />} />
             <Route path="my" element={<MyPage />} />
             <Route path="my/fund" element={<FundHistoryPage />} />
-            {/* 받을 수 있는 지원금 찾기 (공공서비스 혜택 + 내 조건 3단계 판정) */}
+            {/* 지원금: 받을 수 있는 · 받은 · 전체 목록 + 지원금별 받는 조건 */}
+            <Route path="benefits" element={<BenefitsPage />} />
+            <Route path="benefits/:id" element={<BenefitInfoPage />} />
+            {/* 내 조건 넣고 찾기 (나이·사는 곳·소득 + 성별·세대주·자녀) */}
             <Route path="welfare" element={<BenefitFindPage />} />
             <Route path="welfare/:id" element={<BenefitInfoPage />} />
             {/* 서버에 API가 생기면 config/features.js 에서 켜요 */}
             {FEATURES.benefits && (
               <>
-                <Route path="benefits" element={<BenefitsPage />} />
-                <Route path="benefits/:id" element={<BenefitDetailPage />} />
                 <Route path="find" element={<FindPage />} />
                 <Route path="applications" element={<ApplicationsPage />} />
                 <Route path="applications/:id" element={<ApplicationDetailPage />} />

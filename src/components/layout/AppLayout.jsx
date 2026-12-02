@@ -14,7 +14,7 @@ const TABS = [
   { to: '/places', label: '사용처', icon: 'store', match: ['/places'] },
   { to: '/qr', label: 'QR 결제', icon: 'qr', main: true, match: ['/qr', '/pay'] },
   { to: '/shelters', label: '대피소', icon: 'shield', match: ['/shelters'] },
-  { to: '/my', label: '내 정보', icon: 'user', match: ['/my', ...(FEATURES.benefits ? ['/benefits', '/find', '/applications'] : [])] },
+  { to: '/my', label: '내 정보', icon: 'user', match: ['/my', '/benefits', '/welfare', ...(FEATURES.benefits ? ['/find', '/applications'] : [])] },
 ]
 
 const isActive = (t, pathname) =>

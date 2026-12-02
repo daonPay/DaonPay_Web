@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { fundApi, whitelistApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
 import { qk } from '../../api/queryKeys'
@@ -265,7 +266,8 @@ function expiryText(iso) {
 }
 
 // 지원금 한 건: 이름 · 재난 종류 · 금액 · 기관 · 받은 날 · 사용 기한 · 안내
-function GrantCard({ g, unknown = false }) {
+// link: { to, label } → 맨 아래에 '이 지원금의 조건 보기' 같은 링크 (지원금 화면에서 써요)
+export function GrantCard({ g, unknown = false, link }) {
   const d = g.disasterType ? disasterType(g.disasterType) : null
   const left = daysLeft(g.expiresAt)
   const tone = left == null ? null : left < 0 ? 'gray' : left <= 7 ? 'danger' : 'ok'
@@ -301,6 +303,11 @@ function GrantCard({ g, unknown = false }) {
         <p className="text-t14 leading-relaxed text-sub">
           {g.programName ? '지원 내용이 따로 적히지 않은 금액이에요.' : '지금까지 받은 지원금을 합친 금액이에요.'} 지원금 이름, 재난 종류, 사용 기한은 관리자가 지급할 때 적어 두면 여기에 보여요.
         </p>
+      )}
+      {link && (
+        <Link to={link.to} className="flex h-12 items-center justify-center gap-1.5 rounded-[14px] bg-sky-50 text-t16 font-bold text-brand">
+          {link.label} <Icon name="chevronRight" size={18} />
+        </Link>
       )}
     </Card>
   )
