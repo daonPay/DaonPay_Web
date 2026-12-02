@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useSettings } from '../../context/settings'
+import { describeDom } from '../../stores/uiStore'
 import Icon from '../ui/Icon'
 import Logo from '../ui/Logo'
 import NotificationBell from './NotificationBell'
@@ -22,7 +23,7 @@ const isActive = (t, pathname) =>
 // 모바일 우선 화면 틀: PC에서도 가운데 480px 폭으로 보여요.
 export default function AppLayout() {
   const { pathname } = useLocation()
-  const { toast, voiceGuide, speak, speaking, replay, stopSpeaking, spokenAt, senior } = useSettings()
+  const { toast, voiceGuide, speak, speaking, readScreen, spokenAt, senior } = useSettings()
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -34,10 +35,8 @@ export default function AppLayout() {
     const changedAt = Date.now()
     const t = setTimeout(() => {
       if (spokenAt.current >= changedAt) return
-      const main = document.querySelector('main')
-      const h1 = main?.querySelector('h1')?.textContent
-      const h2 = [...(main?.querySelectorAll('h2') ?? [])].map((e) => e.textContent).filter(Boolean)
-      if (h1) speak(`${h1} 화면이에요.${h2.length ? ` 이 화면에는 ${h2.join(', ')}이 있어요.` : ''}`, { screen: true })
+      const text = describeDom()
+      if (text) speak(text, { screen: true })
     }, 1500)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -51,21 +50,19 @@ export default function AppLayout() {
             <Logo />
           </Link>
           <div className="flex items-center gap-2">
-            {/* 화면 읽어 주기가 켜져 있을 때: 이 화면 다시 듣기 / 멈추기 */}
-            {voiceGuide && (
-              <button
-                type="button"
-                data-no-speak
-                onClick={speaking ? stopSpeaking : replay}
-                aria-label={speaking ? '읽기 멈추기' : '이 화면 다시 듣기'}
-                className={`flex h-11 items-center gap-1.5 rounded-full px-3.5 text-t14 font-bold ring-1 transition-colors ${
-                  speaking ? 'bg-point text-white ring-point' : 'bg-white text-brand ring-sky-100 hover:bg-sky-50'
-                }`}
-              >
-                <Icon name="volume" size={20} />
-                {speaking ? '멈추기' : '다시 듣기'}
-              </button>
-            )}
+            {/* 어느 화면에서든 한 번 눌러 지금 화면을 소리로 듣기 (읽는 중엔 멈추기) */}
+            <button
+              type="button"
+              data-no-speak
+              onClick={readScreen}
+              aria-label={speaking ? '읽기 멈추기' : '이 화면 소리로 듣기'}
+              className={`flex items-center gap-1.5 rounded-full font-bold ring-1 transition-colors ${senior ? 'h-12 px-4 text-t16' : 'h-11 px-3.5 text-t14'} ${
+                speaking ? 'bg-point text-white ring-point' : 'bg-white text-brand ring-sky-100 hover:bg-sky-50'
+              }`}
+            >
+              <Icon name={speaking ? 'x' : 'volume'} size={senior ? 22 : 20} />
+              {speaking ? '멈추기' : '듣기'}
+            </button>
             <NotificationBell />
           </div>
         </header>

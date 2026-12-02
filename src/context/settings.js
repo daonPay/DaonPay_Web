@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
-import { DEFAULT_FONT_SIZE, FONT_SIZES, MODES } from '../config/display'
+import { DEFAULT_FONT_SIZE, FONT_SIZES, MODES, SPEECH_RATES } from '../config/display'
 import { useSettingsStore } from '../stores/settingsStore'
-import { notify, replay, speak, spokenAt, stopSpeaking, useUiStore } from '../stores/uiStore'
+import { clearScreenText, notify, readScreen, replay, setScreenText, speak, spokenAt, stopSpeaking, useUiStore } from '../stores/uiStore'
 
-export { DEFAULT_FONT_SIZE, FONT_SIZES, MODES }
+export { DEFAULT_FONT_SIZE, FONT_SIZES, MODES, SPEECH_RATES }
 
 // 보기 설정 · 읽어 주기 · 알림을 한 번에 쓰는 훅
 // 상태는 Zustand 스토어(stores/settingsStore, stores/uiStore)에 있고, 이 훅은 예전 Context와 같은 모양으로 묶어 줘요.
@@ -16,11 +16,21 @@ export function useSettings() {
   const setFontSize = useSettingsStore((s) => s.setFontSize)
   const setVoiceGuide = useSettingsStore((s) => s.setVoiceGuide)
   const setMode = useSettingsStore((s) => s.setMode)
+  const stepFontSize = useSettingsStore((s) => s.stepFontSize)
+  const speechRate = useSettingsStore((s) => s.speechRate)
+  const setSpeechRate = useSettingsStore((s) => s.setSpeechRate)
+  const highContrast = useSettingsStore((s) => s.highContrast)
+  const setHighContrast = useSettingsStore((s) => s.setHighContrast)
   const toast = useUiStore((s) => s.toast)
   const speaking = useUiStore((s) => s.speaking)
   return {
     fontSize,
     setFontSize,
+    stepFontSize,
+    speechRate,
+    setSpeechRate,
+    highContrast,
+    setHighContrast,
     voiceGuide,
     setVoiceGuide,
     mode,
@@ -32,6 +42,7 @@ export function useSettings() {
     speak,
     stopSpeaking,
     replay,
+    readScreen,
     spokenAt,
   }
 }
@@ -40,9 +51,15 @@ export function useSettings() {
 // 각 화면에서 지금 보이는 내용을 문장으로 만들어 넘기면, '화면 읽어 주기'가 켜져 있을 때 읽어 줘요.
 //   useScreenSpeech(data ? `잔액은 ${won(data.balance)}이에요.` : null)
 // - text가 null이면(아직 불러오는 중) 기다렸다가, 내용이 생기거나 바뀌면 읽어요.
+// - 자동 읽기가 꺼져 있어도 설명은 등록해 둬서, '이 화면 듣기' 버튼으로 언제든 들을 수 있어요.
 export function useScreenSpeech(text) {
   const voiceGuide = useSettingsStore((s) => s.voiceGuide) // 필요한 값만 골라요
   const ready = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : ''
+  useEffect(() => {
+    if (!ready) return undefined
+    setScreenText(ready)
+    return () => clearScreenText(ready)
+  }, [ready])
   useEffect(() => {
     if (!voiceGuide || !ready) return undefined
     const t = setTimeout(() => speak(ready, { screen: true }), 500)
