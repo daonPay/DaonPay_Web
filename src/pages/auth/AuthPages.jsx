@@ -6,6 +6,7 @@ import Icon from '../../components/ui/Icon'
 import Logo from '../../components/ui/Logo'
 import { Button, Choice, Field, Input, inputCls } from '../../components/ui/kit'
 import { INCOME_BRACKETS, REGIONS } from '../../api/labels'
+import { districtsOf } from '../../api/districts'
 import { useBenefitProfile } from '../../lib/benefitProfile'
 
 // 로그인 · 회원가입 화면 틀: 아래 탭 없이 한 가지 일에만 집중해요.
@@ -140,13 +141,20 @@ export function SignupPage() {
   const { notify } = useSettings()
   const { state } = useLocation()
   useScreenSpeech(
-    '회원가입 화면이에요. 이름, 이메일, 비밀번호를 차례로 적어 주세요. 비밀번호는 8자 이상이고, 한 번 더 똑같이 적어야 해요. 그 아래에서 나이, 사는 곳, 집안 형편을 골라 주세요. 받을 수 있는 지원금을 추천할 때 써요. 다 적으면 가입하고 시작하기 버튼을 눌러 주세요.',
+    '회원가입 화면이에요. 이름, 이메일, 비밀번호를 차례로 적어 주세요. 비밀번호는 8자 이상이고, 한 번 더 똑같이 적어야 해요. 그 아래에서 나이, 사는 곳, 집안 형편을 골라 주세요. 받을 수 있는 지원금을 추천할 때 쓰고, 사는 곳에 재난이 나면 지원금을 바로 보내 드릴 때 써요. 다 적으면 가입하고 시작하기 버튼을 눌러 주세요.',
   )
   const setBenefit = useBenefitProfile((s) => s.setField)
-  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', age: '', region: '', incomeBracket: '' })
+  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', age: '', region: '', district: '', incomeBracket: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  // 시·도를 바꾸면 시·군·구를 다시 골라요. 세종처럼 하나뿐이면 바로 넣어 줘요.
+  const setRegion = (e) => {
+    const region = e.target.value
+    const list = districtsOf(region)
+    setForm((f) => ({ ...f, region, district: list.length === 1 ? list[0] : '' }))
+  }
+  const districts = districtsOf(form.region)
 
   // 서버 규칙: 이름(50자 이하), 이메일 형식, 비밀번호 8~64자
   const emailOk = /.+@.+\..+/.test(form.email.trim())
@@ -154,7 +162,7 @@ export function SignupPage() {
   const sameOk = form.confirm.length > 0 && form.confirm === form.password
   const ageNum = Number(form.age)
   const ageOk = form.age !== '' && Number.isInteger(ageNum) && ageNum >= 0 && ageNum <= 130
-  const ready = form.name.trim() && emailOk && pwOk && sameOk && ageOk && form.region && form.incomeBracket
+  const ready = form.name.trim() && emailOk && pwOk && sameOk && ageOk && form.region && form.district && form.incomeBracket
 
   const submit = async (e) => {
     e.preventDefault()
@@ -169,11 +177,13 @@ export function SignupPage() {
         password: form.password,
         age: ageNum,
         region: form.region,
+        district: form.district, // 재난이 난 시·군·구 주민에게 지원금을 한꺼번에 보낼 때 써요
         incomeBracket: form.incomeBracket,
       })
       // 지원금 찾기 화면에서도 같은 조건으로 바로 보이게
       setBenefit('age', ageNum)
       setBenefit('region', form.region)
+      setBenefit('district', form.district)
       setBenefit('incomeBracket', form.incomeBracket)
       notify(`${form.name.trim()}님, 환영해요!`)
       finishAuth(state?.from, who)
@@ -203,7 +213,7 @@ export function SignupPage() {
         </Field>
         <div className="flex flex-col gap-1 border-t border-sky-100 pt-5">
           <span className="text-t17 font-bold text-ink-strong">받을 수 있는 지원금을 찾아 드려요</span>
-          <span className="text-t14 text-sub">정확한 금액이나 주소는 묻지 않아요.</span>
+          <span className="text-t14 text-sub">정확한 금액이나 자세한 주소는 묻지 않아요. 사는 시·군·구에 재난이 나면 신청하지 않아도 지원금을 바로 보내 드려요.</span>
         </div>
         {/* 글씨를 키우면 칸이 모자라서 나이와 사는 곳이 두 줄로 나뉘어요 */}
         <div className="flex flex-wrap gap-3">
@@ -214,11 +224,23 @@ export function SignupPage() {
           </div>
           <div className="min-w-[11rem] flex-1">
           <Field label="사는 곳">
-            <select value={form.region} onChange={set('region')} className={`${inputCls} select-arrow`} aria-label="사는 곳">
+            <select value={form.region} onChange={setRegion} className={`${inputCls} select-arrow`} aria-label="사는 곳 (시·도)">
               <option value="">골라 주세요</option>
               {REGIONS.map((r) => (
                 <option key={r} value={r}>
                   {r}
+                </option>
+              ))}
+            </select>
+          </Field>
+          </div>
+          <div className="min-w-[11rem] flex-1 basis-full">
+          <Field label="시·군·구">
+            <select value={form.district} onChange={set('district')} disabled={!form.region} className={`${inputCls} select-arrow disabled:opacity-50`} aria-label="사는 곳 (시·군·구)">
+              <option value="">{form.region ? '골라 주세요' : '사는 곳을 먼저 골라 주세요'}</option>
+              {districts.map((d) => (
+                <option key={d} value={d}>
+                  {d}
                 </option>
               ))}
             </select>

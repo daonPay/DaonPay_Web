@@ -24,6 +24,8 @@ export const qk = {
   automation: ['admin', 'automation'],
   automationLogs: (job) => ['admin', 'automation', 'logs', job],
   disasterAlerts: ['admin', 'disaster-alerts'],
+  areaGrants: (status) => ['admin', 'area-grants', status || 'ALL'],
+  areaGrantPreview: (region, district) => ['admin', 'area-grants', 'preview', region, district],
 
   paymentRequest: (code) => ['payments', String(code)],
   notifications: (filter = {}) => ['notifications', filter],

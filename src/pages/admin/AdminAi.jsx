@@ -6,6 +6,7 @@ import { useSettings } from '../../context/settings'
 import Icon from '../../components/ui/Icon'
 import { Button, Card, Choice, Field, IconBox, Input, Pill, inputCls } from '../../components/ui/kit'
 import { AdminTitle } from './adminUi'
+import { AreaGrantComposer } from './areaGrants'
 
 // AI 피해 분석 (관리자)
 //   ① 피해 등급 판별 — 피해 신고 내용으로 XGBoost 모델이 피해 등급을 매겨요. 서버(Spring → FastAPI) 연결 완료.
@@ -201,6 +202,9 @@ function BurnTab() {
   const [error, setError] = useState(null)
   const notReady = notReadyErr(samples.error)
   const list = Array.isArray(samples.data) ? samples.data : (samples.data?.content ?? [])
+  // 분석한 곳 = 지원금을 보낼 곳 (결과 아래 '이 지역 주민에게 보내기'에 미리 채워요)
+  const chosen = list.find((x) => x.sampleId === (sampleId || list[0]?.sampleId))
+  const target = mode === 'area' ? { region: area.region, district: area.district.trim() } : { region: chosen?.region, district: chosen?.district, sampleId: chosen?.sampleId }
 
   const run = async () => {
     setBusy(true)
@@ -297,7 +301,16 @@ function BurnTab() {
         {error ? (
           <ErrorCard error={error} what="위성 산불 분석" onDemo={demo} />
         ) : result ? (
-          <BurnResult data={result} />
+          <>
+            <BurnResult data={result} />
+            <AreaGrantComposer
+              key={JSON.stringify(target)}
+              initial={target}
+              burnRatio={burnStats(result).ratio}
+              burnedAreaHa={burnStats(result).areaHa}
+              sampleId={mode === 'sample' ? target.sampleId : undefined}
+            />
+          </>
         ) : (
           <Card className="flex flex-col items-center gap-3 px-6 py-14 text-center">
             <IconBox name="fire" tone="point" size="lg" />
@@ -375,7 +388,8 @@ function ResultCard({ data }) {
   )
 }
 
-function BurnResult({ data }) {
+// 불탄 칸·비율·넓이 (서버가 주면 그 값, 없으면 칸 지도로 계산)
+function burnStats(data) {
   const mask = pick(data, 'mask', 'burn_mask', 'burnMask', 'probabilities', 'prob_map')
   const grid = Array.isArray(mask) && Array.isArray(mask[0]) ? mask : null
   const cells = grid ? grid.flat().map(Number) : []
@@ -384,6 +398,11 @@ function BurnResult({ data }) {
   const total = pick(data, 'total_pixels', 'totalPixels') ?? (grid ? cells.length : undefined)
   const ratio = pick(data, 'burn_ratio', 'burnRatio', 'burned_ratio') ?? (burned != null && total ? burned / total : undefined)
   const areaHa = pick(data, 'burned_area_ha', 'burnedAreaHa', 'area_ha', 'areaHa') ?? (burned != null ? (burned * 400) / 10000 : undefined) // 한 칸 20m×20m
+  return { grid, cells, threshold, burned, ratio, areaHa }
+}
+
+function BurnResult({ data }) {
+  const { grid, cells, threshold, burned, ratio, areaHa } = burnStats(data)
   const severity = pick(data, 'severity', 'grade', 'level') ?? (ratio == null ? undefined : ratio >= 0.3 ? '심각' : ratio >= 0.1 ? '보통' : '낮음')
   const image = pick(data, 'mask_png', 'maskPng', 'overlay_png', 'image')
   const where = pick(data, 'place', 'location', 'region')

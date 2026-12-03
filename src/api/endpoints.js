@@ -89,13 +89,28 @@ export const adminApi = {
 // ── 가게 단말기 (사람 로그인 대신 단말기 코드·비밀키로 인증) ──
 const terminalHeaders = ({ code, secret }) => ({ 'X-Terminal-Code': code, 'X-Terminal-Secret': secret })
 // 자동 운영: 정부 공공데이터를 서버가 정해진 시간마다 받아 와서 사용처·대피소·재난·지원금을 채워요 (요청서: docs/자동운영API_요청서.md)
-// job: PLACES(상가정보 → 약국·편의점·마트) | SHELTERS(민방위 대피시설) | DISASTERS(긴급재난문자 → AI 제안) | PROGRAMS(공공서비스 혜택 → 지원금)
+// job: PLACES(상가정보 → 약국·편의점·마트) | SHELTERS(민방위 대피시설) | DISASTERS(긴급재난문자 → 사용처 제안) | PROGRAMS(공공서비스 혜택 → 지원금)
+//      | SATELLITE(위성 영상 → 불탄 지역 감지 → 그 지역 회원에게 지역 지급. autoApply가 꺼져 있으면 지급 대기)
 export const automationApi = {
   jobs: () => http.get('/admin/automation'), // [{ job, enabled, schedule, regions, autoApply, lastRunAt, lastResult, lastError, totalManaged }]
-  update: (job, body) => http.patch(`/admin/automation/${job}`, body), // { enabled?, regions?, autoApply? }
+  update: (job, body) => http.patch(`/admin/automation/${job}`, body), // { enabled?, regions?, autoApply?, amountPerPerson?, minBurnRatio? }
   run: (job) => http.post(`/admin/automation/${job}/run`), // → { runAt, added, updated, closed, skipped, failed, message }
   logs: (job, page = 0, size = 10) => http.get(`/admin/automation/${job}/logs`, { query: { page, size } }),
   alerts: (page = 0, size = 10) => http.get('/admin/disaster-alerts', { query: { page, size } }), // 감지한 재난문자와 자동 조치
+}
+
+// 지역 지급: 재난이 난 시·군·구에 산다고 가입한 회원 모두에게 지원금을 한꺼번에 보내요 (요청서: docs/지역지급API_요청서.md)
+//   위성 자동 감지(자동 운영 SATELLITE)가 만들거나, 관리자가 AI 위성 분석 결과를 보고 직접 만들어요.
+//   status: PENDING(지급 대기) | PAID(지급 완료) | REJECTED(반려)
+export const areaGrantApi = {
+  // 몇 명이 받게 되는지 미리 보기 → { region, district, targetCount }
+  preview: (region, district) => http.get('/admin/area-grants/preview', { query: { region, district } }),
+  // { region, district, disasterType, amountPerPerson, programName?, source: 'SATELLITE'|'MANUAL', burnRatio?, burnedAreaHa?, sampleId? }
+  // 관리자가 직접 만든 것(MANUAL)은 바로 지급해요 → { areaGrantId, status, targetCount, paidCount, totalAmount, ... }
+  create: (body) => http.post('/admin/area-grants', body),
+  list: (status) => http.get('/admin/area-grants', { query: { status } }),
+  // 지급 대기를 승인하면 그때 회원들에게 지급해요
+  review: (id, approved, comment) => http.patch(`/admin/area-grants/${id}/review`, { approved, comment }),
 }
 
 // AI 분석 (Spring이 내부 FastAPI 모델로 넘겨요. 프론트는 Spring만 불러요)

@@ -6,8 +6,9 @@ import { REGIONS, shortRegion } from '../../api/labels'
 import { qk } from '../../api/queryKeys'
 import { useSettings } from '../../context/settings'
 import Icon from '../../components/ui/Icon'
-import { Button, Card, IconBox, Pill, Spinner } from '../../components/ui/kit'
+import { Button, Card, IconBox, Input, Pill, Spinner } from '../../components/ui/kit'
 import { AdminTitle } from './adminUi'
+import { AreaGrantList } from './areaGrants'
 
 // 자동 운영
 // 관리자가 사용처·대피소·지원금을 하나씩 등록하지 않아도 되게, 서버가 정부 공공데이터를 정해진 시간마다 받아 와서 채워요.
@@ -30,14 +31,26 @@ const JOBS = {
     schedule: '매주 월요일 새벽 4시',
     regions: true,
   },
-  DISASTERS: {
-    title: '재난 감지 → AI 자동 대응',
-    icon: 'alert',
+  SATELLITE: {
+    title: '위성 재난 감지 → 자동 지급',
+    icon: 'fire',
     tone: 'danger',
-    source: '행정안전부 긴급재난문자 + AI 위험도 모델',
-    what: '재난문자가 오면 그 지역의 위험한 사용처를 닫자는 AI 제안을 자동으로 만들어요. 자동 승인을 켜면 바로 반영해요.',
+    source: 'Sentinel-2 위성 영상 + U-Net 산불 분석 모델',
+    what: '고른 지역을 위성으로 살펴 불탄 땅이 기준보다 넓으면, 그 시·군·구에 산다고 가입한 회원 모두에게 지원금을 보내요. 한 명씩 넣지 않아도 되고, 주민이 신청하지 않아도 돼요.',
+    schedule: '하루 한 번 (새 위성 영상이 오면)',
+    regions: true,
+    autoApply: { label: '자동 지급', desc: '끄면 ‘지급 대기’에 올려 두고, 관리자가 아래에서 승인하면 보내요.', on: '자동 지급을 켰어요. 재난 지역이 감지되면 바로 보내요.', off: '자동 지급을 껐어요. 지급 대기에서 승인해 주세요.' },
+    grantSettings: true,
+    managed: { label: '지원금 받은 회원', unit: '명' },
+  },
+  DISASTERS: {
+    title: '재난문자 감지 → 사용처 자동 대응',
+    icon: 'alert',
+    tone: 'warn',
+    source: '행정안전부 긴급재난문자 + 규칙 기반 위험도 판단',
+    what: '재난문자가 오면 그 지역의 위험한 사용처를 잠시 닫자는 제안을 자동으로 만들어요. 자동 승인을 켜면 바로 반영해요.',
     schedule: '5분마다',
-    autoApply: true,
+    autoApply: { label: '제안 자동 승인', desc: '끄면 제안만 만들고, 관리자가 ‘AI 사용처 제안’에서 승인해요.', on: '자동 승인을 켰어요.', off: '자동 승인을 껐어요. 제안은 직접 승인해 주세요.' },
   },
   PROGRAMS: {
     title: '지원금 프로그램 자동 등록',
@@ -48,7 +61,7 @@ const JOBS = {
     schedule: '매일 새벽 5시',
   },
 }
-const ORDER = ['PLACES', 'SHELTERS', 'DISASTERS', 'PROGRAMS']
+const ORDER = ['SATELLITE', 'DISASTERS', 'PLACES', 'SHELTERS', 'PROGRAMS']
 
 const when = (iso) =>
   iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '아직 안 함'
@@ -81,12 +94,13 @@ export default function AdminAuto() {
       queryClient.invalidateQueries({ queryKey: qk.disasterAlerts })
     }
     if (job === 'PROGRAMS') queryClient.invalidateQueries({ queryKey: ['benefits'] })
+    if (job === 'SATELLITE') queryClient.invalidateQueries({ queryKey: ['admin', 'area-grants'] })
     queryClient.invalidateQueries({ queryKey: qk.adminStats })
   }
 
   return (
     <>
-      <AdminTitle title="자동 운영" desc="정부 공공데이터를 정해진 시간마다 받아 와서 사용처·대피소·재난 대응·지원금을 자동으로 채워요." />
+      <AdminTitle title="자동 운영" desc="위성 영상과 정부 공공데이터를 정해진 시간마다 받아 와서, 재난 지역 지원금 지급과 사용처·대피소 관리를 자동으로 해요." />
 
       {notReady && (
         <Card className="flex items-start gap-3 bg-warn-soft p-5">
@@ -100,6 +114,9 @@ export default function AdminAuto() {
         </Card>
       )}
       {jobs.error && !notReady && <p className="rounded-[14px] bg-danger-soft px-4 py-3 text-t15 text-danger">{jobs.error.message}</p>}
+
+      {/* 위성이 찾은 재난 지역의 지급 대기를 가장 먼저 보여 줘요 */}
+      <AreaGrantList />
 
       <div className="grid gap-4 xl:grid-cols-2">
         {ORDER.map((k) => (
@@ -181,7 +198,10 @@ function JobCard({ jobKey, meta, job, loading, disabled, notify, onChanged }) {
       <div className="grid grid-cols-3 gap-2 rounded-[16px] bg-sky-50/70 p-3 text-center">
         <Stat label="주기" value={job?.schedule ?? meta.schedule} />
         <Stat label="마지막 실행" value={loading ? '…' : when(job?.lastRunAt)} />
-        <Stat label="자동 관리 중" value={job?.totalManaged != null ? `${job.totalManaged.toLocaleString('ko-KR')}곳` : '-'} />
+        <Stat
+          label={meta.managed?.label ?? '자동 관리 중'}
+          value={job?.totalManaged != null ? `${job.totalManaged.toLocaleString('ko-KR')}${meta.managed?.unit ?? '곳'}` : '-'}
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -191,7 +211,9 @@ function JobCard({ jobKey, meta, job, loading, disabled, notify, onChanged }) {
 
       {meta.regions && (
         <div className="flex flex-col gap-2">
-          <span className="text-t14 font-bold text-sub">받아 올 지역 {regions.length ? `(${regions.length}곳)` : '(고르지 않으면 받아 오지 않아요)'}</span>
+          <span className="text-t14 font-bold text-sub">
+            {jobKey === 'SATELLITE' ? '살펴볼 지역' : '받아 올 지역'} {regions.length ? `(${regions.length}곳)` : `(고르지 않으면 ${jobKey === 'SATELLITE' ? '살펴보지' : '받아 오지'} 않아요)`}
+          </span>
           <div className="flex flex-wrap gap-1.5">
             {REGIONS.map((r) => {
               const on = regions.includes(r)
@@ -212,24 +234,26 @@ function JobCard({ jobKey, meta, job, loading, disabled, notify, onChanged }) {
         </div>
       )}
 
+      {meta.grantSettings && <GrantSettings job={job} disabled={disabled || !!busy} onSave={(body) => update(body, '지급 기준을 저장했어요.')} />}
+
       {meta.autoApply && (
         <div className="flex items-center justify-between gap-3 rounded-[14px] bg-white p-3 ring-1 ring-sky-100">
           <span className="flex flex-col">
-            <span className="text-t15 font-bold text-ink">AI 제안 자동 승인</span>
-            <span className="text-t13 text-sub">끄면 제안만 만들고, 관리자가 ‘AI 사용처 제안’에서 승인해요.</span>
+            <span className="text-t15 font-bold text-ink">{meta.autoApply.label}</span>
+            <span className="text-t13 text-sub">{meta.autoApply.desc}</span>
           </span>
           <Switch
             on={job?.autoApply}
             disabled={disabled || !!busy}
-            label="AI 제안 자동 승인"
-            onClick={() => update({ autoApply: !job?.autoApply }, job?.autoApply ? '자동 승인을 껐어요. 제안은 직접 승인해 주세요.' : '자동 승인을 켰어요.')}
+            label={meta.autoApply.label}
+            onClick={() => update({ autoApply: !job?.autoApply }, job?.autoApply ? meta.autoApply.off : meta.autoApply.on)}
           />
         </div>
       )}
 
       <div className="flex flex-wrap gap-2">
         <Button size="md" icon="refresh" onClick={run} loading={busy === 'run'} disabled={disabled || !!busy}>
-          지금 받아 오기
+          {jobKey === 'SATELLITE' ? '지금 살펴보기' : '지금 받아 오기'}
         </Button>
         <Button size="md" variant="sky" icon="list" onClick={() => setShowLog((v) => !v)} disabled={disabled}>
           {showLog ? '기록 닫기' : '실행 기록'}
@@ -237,6 +261,39 @@ function JobCard({ jobKey, meta, job, loading, disabled, notify, onChanged }) {
       </div>
       {showLog && <JobLogs jobKey={jobKey} />}
     </Card>
+  )
+}
+
+// 위성 자동 지급 기준: 한 사람에게 보낼 금액, 불탄 비율이 몇 % 넘으면 보낼지
+function GrantSettings({ job, disabled, onSave }) {
+  const [amount, setAmount] = useState(String(job?.amountPerPerson ?? 300000))
+  const [ratio, setRatio] = useState(String(Math.round((job?.minBurnRatio ?? 0.1) * 100)))
+  const changed = Number(amount) !== (job?.amountPerPerson ?? 300000) || Number(ratio) !== Math.round((job?.minBurnRatio ?? 0.1) * 100)
+  return (
+    <div className="flex flex-col gap-3 rounded-[14px] bg-white p-3 ring-1 ring-sky-100">
+      <span className="text-t15 font-bold text-ink">지급 기준</span>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1">
+          <span className="text-t13 text-sub">한 사람에게 (원)</span>
+          <Input type="number" inputMode="numeric" min={0} step={10000} value={amount} disabled={disabled} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-t13 text-sub">불탄 비율이 이만큼 넘으면 (%)</span>
+          <Input type="number" inputMode="numeric" min={1} max={100} value={ratio} disabled={disabled} onChange={(e) => setRatio(e.target.value)} />
+        </label>
+      </div>
+      {changed && (
+        <Button
+          size="md"
+          variant="soft"
+          icon="check"
+          disabled={disabled || !(Number(amount) > 0) || !(Number(ratio) > 0 && Number(ratio) <= 100)}
+          onClick={() => onSave({ amountPerPerson: Number(amount), minBurnRatio: Number(ratio) / 100 })}
+        >
+          기준 저장
+        </Button>
+      )}
+    </div>
   )
 }
 
@@ -275,7 +332,7 @@ function JobLogs({ jobKey }) {
 }
 
 const ACTION_TEXT = {
-  PROPOSAL_CREATED: (a) => `AI 제안 ${a.count ?? 1}건 만듦`,
+  PROPOSAL_CREATED: (a) => `사용처 제안 ${a.count ?? 1}건 만듦`,
   AUTO_APPROVED: (a) => `자동 승인으로 ${a.count ?? 1}곳 닫음`,
   PROGRAM_LINKED: () => '관련 지원금 연결',
   NONE: () => '조치 없음 (안내 문자)',
