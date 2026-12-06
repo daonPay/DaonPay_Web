@@ -1,4 +1,5 @@
 name: DaonPay web CI and EC2 deployment
+# Frontend releases are deployed only after the main branch build succeeds.
 
 on:
   pull_request:
