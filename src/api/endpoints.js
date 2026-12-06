@@ -1,5 +1,9 @@
 import { syncFundLog } from '../lib/fundLog'
 import { http } from './client'
+import { FEATURES } from '../config/features'
+
+// 서버에 아직 없는 API는 부르지 않고 바로 '없음(404)'으로 끝내요 (브라우저 콘솔에 빨간 오류가 안 남게). config/features.js에서 켜요
+const notReady = () => Promise.reject(Object.assign(new Error('서버에 아직 없는 기능이에요.'), { status: 404 }))
 
 // ─────────────────────────────────────────────
 // DaonPay_Server (main 브랜치) 에 실제로 있는 API
@@ -38,9 +42,9 @@ export const fundApi = {
   // transactionType: SUPPORT_PAYMENT(지원금 받음) | PAYMENT(사용) | REFUND | ADJUSTMENT
   // 받은 지원금 건별 정보 (서버 구현 전, 요청서 참고)
   // → [{ grantId, amount, programName, disasterType, organization, expiresAt, memo, grantedAt }]
-  grants: () => http.get('/support-funds/me/grants'),
+  grants: () => (FEATURES.fundGrants ? http.get('/support-funds/me/grants') : notReady()),
   transactions: ({ type, page = 0, size = 50 } = {}) =>
-    http.get('/wallets/me/transactions', { query: { transactionType: type, page, size } }),
+    FEATURES.fundTransactions ? http.get('/wallets/me/transactions', { query: { transactionType: type, page, size } }) : notReady(),
 }
 
 export const qrApi = {
@@ -58,7 +62,8 @@ export const placeApi = {
 export const mapApi = {
   // 내 위치 근처 등록 장소를 가까운 순으로 → [{ placeId, name, category, address, latitude, longitude, distanceMeters, source, available }]
   // ※ 스웨거에만 있고 서버 코드는 아직이에요. 없으면 화면이 주소로 위치를 찾아 대신 보여 줘요.
-  search: ({ latitude, longitude, radiusMeters, category }) => http.get('/map/places/search', { query: { latitude, longitude, radiusMeters, category } }),
+  search: ({ latitude, longitude, radiusMeters, category }) =>
+    FEATURES.mapSearch ? http.get('/map/places/search', { query: { latitude, longitude, radiusMeters, category } }) : notReady(),
 }
 
 export const whitelistApi = {

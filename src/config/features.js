@@ -4,5 +4,8 @@
 export const FEATURES = {
   disasters: false, // GET /disasters — 홈의 진행 중 재난 배너
   benefits: false, // /support-programs, /matches, /applications — 지원금 찾기·신청
+  fundGrants: false, // GET /support-funds/me/grants — 받은 지원금 건별 정보 (없으면 이 기기 기록, 서버가 405를 줘서 콘솔에 빨간 줄이 떠요)
+  fundTransactions: false, // GET /wallets/me/transactions — 쓴 내역·받은 내역 (없으면 이 기기 기록)
+  mapSearch: false, // GET /map/places/search — 내 주변 등록 장소 (없으면 주소로 위치를 찾아요)
   notifications: true, // /notifications/me — 알림 (서버 main에 있어요: 위성사진 위험 분석 → 그 지역 회원에게 위험 안내)
 }
