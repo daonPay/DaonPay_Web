@@ -93,10 +93,11 @@ const terminalHeaders = ({ code, secret }) => ({ 'X-Terminal-Code': code, 'X-Ter
 //      | SATELLITE(위성 영상 → 불탄 지역 감지 → 그 지역 회원에게 지역 지급. autoApply가 꺼져 있으면 지급 대기)
 export const automationApi = {
   jobs: () => http.get('/admin/automation'), // [{ job, enabled, schedule, regions, autoApply, lastRunAt, lastResult, lastError, totalManaged }]
-  update: (job, body) => http.patch(`/admin/automation/${job}`, body), // { enabled?, regions?, autoApply?, amountPerPerson?, minBurnRatio? }
-  run: (job) => http.post(`/admin/automation/${job}/run`), // → { runAt, added, updated, closed, skipped, failed, message }
+  update: (job, body) => http.patch(`/admin/automation/${job}`, body), // { enabled?, regions?, autoApply?, amountPerPerson?, minRiskLevel? } (SATELLITE의 regions는 '경상북도 의성군'처럼 시·군·구까지)
+  run: (job) => http.post(`/admin/automation/${job}/run`), // → 실행 뒤 작업 상태 { lastRunAt, lastResult: { added }, lastError, ... }
   logs: (job, page = 0, size = 10) => http.get(`/admin/automation/${job}/logs`, { query: { page, size } }),
   alerts: (page = 0, size = 10) => http.get('/admin/disaster-alerts', { query: { page, size } }), // 감지한 재난문자와 자동 조치
+  collectAlerts: () => http.post('/admin/disaster-alerts/collect'), // 지금 재난문자 받아 오기 → { added }
 }
 
 // 지역 지급: 재난이 난 시·군·구에 산다고 가입한 회원 모두에게 지원금을 한꺼번에 보내요 (요청서: docs/지역지급API_요청서.md)

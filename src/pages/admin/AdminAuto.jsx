@@ -8,7 +8,7 @@ import { useSettings } from '../../context/settings'
 import Icon from '../../components/ui/Icon'
 import { Button, Card, IconBox, Input, Pill, Spinner } from '../../components/ui/kit'
 import { AdminTitle } from './adminUi'
-import { AreaGrantList } from './areaGrants'
+import { AreaGrantList, DistrictPicker } from './areaGrants'
 
 // 자동 운영
 // 관리자가 사용처·대피소·지원금을 하나씩 등록하지 않아도 되게, 서버가 정부 공공데이터를 정해진 시간마다 받아 와서 채워요.
@@ -37,7 +37,7 @@ const JOBS = {
     tone: 'danger',
     source: '재난 전·후 위성사진 + AI 변화 감지 모델',
     what: '고른 지역의 재난 전·후 위성사진을 AI가 비교해 위험도가 기준 이상이면, 그 시·군·구에 산다고 가입한 회원 모두에게 지원금을 보내요. 한 명씩 넣지 않아도 되고, 주민이 신청하지 않아도 돼요.',
-    schedule: '하루 한 번 (새 위성 영상이 오면)',
+    schedule: '정해진 시간마다',
     regions: true,
     autoApply: { label: '자동 지급', desc: '끄면 ‘지급 대기’에 올려 두고, 관리자가 아래에서 승인하면 보내요.', on: '자동 지급을 켰어요. 재난 지역이 감지되면 바로 보내요.', off: '자동 지급을 껐어요. 지급 대기에서 승인해 주세요.' },
     grantSettings: true,
@@ -84,6 +84,9 @@ export default function AdminAuto() {
   const alerts = useApi(qk.disasterAlerts, () => automationApi.alerts(0, 8))
   const notReady = jobs.error && (jobs.error.status === 404 || jobs.error.status >= 500)
   const byJob = Object.fromEntries((Array.isArray(jobs.data) ? jobs.data : []).map((j) => [j.job, j]))
+  // 서버가 알려 준 작업만 카드로 보여 주고, 아직 없는 작업은 한 줄로 알려요
+  const shown = jobs.data ? ORDER.filter((k) => byJob[k]) : ORDER
+  const later = jobs.data ? ORDER.filter((k) => !byJob[k]) : []
 
   // 바꾼 뒤에는 자동 운영 목록과, 그 결과가 보이는 화면(사용처·대피소·제안·지원금)을 새로 고쳐요
   const refresh = (job) => {
@@ -120,12 +123,18 @@ export default function AdminAuto() {
 
       <div className="grid gap-4 xl:grid-cols-2">
         {/* 서버 목록에 없는 작업은 아직 서버에서 만들지 않은 것이라 꺼 둬요 */}
-        {ORDER.map((k) => (
+        {shown.map((k) => (
           <JobCard key={k} jobKey={k} meta={JOBS[k]} job={byJob[k]} loading={jobs.loading} disabled={!!jobs.error || (!!jobs.data && !byJob[k])} notify={notify} onChanged={() => refresh(k)} />
         ))}
       </div>
+      {later.length > 0 && (
+        <p className="flex gap-2 px-1 text-t14 text-sub">
+          <Icon name="info" size={18} className="mt-0.5 shrink-0" />
+          {later.map((k) => JOBS[k].title).join(', ')}은(는) 서버에서 아직 준비 중이에요. 서버에 생기면 여기에 자동으로 나타나요.
+        </p>
+      )}
 
-      <AlertFeed alerts={alerts} />
+      <AlertFeed alerts={alerts} notify={notify} onCollected={() => queryClient.invalidateQueries({ queryKey: qk.disasterAlerts })} />
     </>
   )
 }
@@ -168,7 +177,8 @@ function JobCard({ jobKey, meta, job, loading, disabled, notify, onChanged }) {
     setBusy('run')
     try {
       const r = await automationApi.run(jobKey)
-      notify(`${meta.title}: ${resultText(r)}`)
+      // 서버는 실행 뒤의 작업 상태({ lastResult, lastError, ... })를 돌려줘요
+      notify(`${meta.title}: ${r?.lastError ? `실패 · ${r.lastError}` : resultText(r?.lastResult ?? r)}`)
       onChanged()
     } catch (e) {
       notify(e.message)
@@ -215,6 +225,9 @@ function JobCard({ jobKey, meta, job, loading, disabled, notify, onChanged }) {
           <span className="text-t14 font-bold text-sub">
             {jobKey === 'SATELLITE' ? '살펴볼 지역' : '받아 올 지역'} {regions.length ? `(${regions.length}곳)` : `(고르지 않으면 ${jobKey === 'SATELLITE' ? '살펴보지' : '받아 오지'} 않아요)`}
           </span>
+          {jobKey === 'SATELLITE' ? (
+            <AreaRegions regions={regions} disabled={disabled || !!busy} onChange={(next, msg) => update({ regions: next }, msg)} />
+          ) : (
           <div className="flex flex-wrap gap-1.5">
             {REGIONS.map((r) => {
               const on = regions.includes(r)
@@ -232,6 +245,7 @@ function JobCard({ jobKey, meta, job, loading, disabled, notify, onChanged }) {
               )
             })}
           </div>
+          )}
         </div>
       )}
 
@@ -262,6 +276,42 @@ function JobCard({ jobKey, meta, job, loading, disabled, notify, onChanged }) {
       </div>
       {showLog && <JobLogs jobKey={jobKey} />}
     </Card>
+  )
+}
+
+// 위성이 살펴볼 지역: 서버는 '경상북도 의성군'처럼 시·도와 시·군·구를 함께 받아요
+function AreaRegions({ regions, disabled, onChange }) {
+  const [pick, setPick] = useState({ region: '경상북도', district: '' })
+  const name = pick.district ? `${pick.region} ${pick.district}` : ''
+  const short = (r) => r.split(' ').slice(-2).map((x, i) => (i === 0 ? shortRegion(x) : x)).join(' ')
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-1.5">
+        {regions.map((r) => (
+          <button
+            key={r}
+            type="button"
+            disabled={disabled || regions.length === 1}
+            onClick={() => onChange(regions.filter((x) => x !== r), `${short(r)}을(를) 뺐어요.`)}
+            aria-label={`${r} 빼기`}
+            title={regions.length === 1 ? '한 곳은 남겨 두어야 해요' : '누르면 빼요'}
+            className="flex items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-t13 font-bold text-white disabled:opacity-70"
+          >
+            {short(r)} {regions.length > 1 && <Icon name="x" size={14} />}
+          </button>
+        ))}
+      </div>
+      <DistrictPicker value={pick} onChange={setPick} disabled={disabled} />
+      <Button
+        size="md"
+        variant="sky"
+        icon="plus"
+        disabled={disabled || !name || regions.includes(name)}
+        onClick={() => onChange([...regions, name], `${short(name)}을(를) 넣었어요.`)}
+      >
+        {name ? `${short(name)} 넣기` : '시·군·구를 골라 주세요'}
+      </Button>
+    </div>
   )
 }
 
@@ -343,18 +393,39 @@ function JobLogs({ jobKey }) {
 }
 
 const ACTION_TEXT = {
-  PROPOSAL_CREATED: (a) => `사용처 제안 ${a.count ?? 1}건 만듦`,
+  PROPOSAL_CREATED: (a) => (a.count ? `자동 대응 ${a.count}건 (지원금·알림)` : '알림만 보냄'),
   AUTO_APPROVED: (a) => `자동 승인으로 ${a.count ?? 1}곳 닫음`,
   PROGRAM_LINKED: () => '관련 지원금 연결',
   NONE: () => '조치 없음 (안내 문자)',
 }
 
-function AlertFeed({ alerts }) {
+function AlertFeed({ alerts, notify, onCollected }) {
+  const [busy, setBusy] = useState(false)
   const list = alerts.data?.content ?? (Array.isArray(alerts.data) ? alerts.data : [])
-  if (alerts.error || (!alerts.loading && !list.length)) return null
+  if (alerts.error && alerts.error.status === 404) return null
+  const collect = async () => {
+    setBusy(true)
+    try {
+      const r = await automationApi.collectAlerts()
+      notify(r?.added ? `새 재난문자 ${r.added}건을 받아 왔어요.` : '새로 받은 재난문자가 없어요.')
+      onCollected()
+    } catch (e) {
+      notify(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-t18 font-bold text-ink-strong">최근 감지한 재난문자</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-t18 font-bold text-ink-strong">최근 감지한 재난문자</h2>
+        <Button size="md" variant="sky" icon="refresh" loading={busy} disabled={busy} onClick={collect}>
+          지금 받아 오기
+        </Button>
+      </div>
+      {alerts.error && <p className="text-t14 text-danger">{alerts.error.message}</p>}
+      {!alerts.loading && !alerts.error && !list.length && <Card className="px-5 py-6 text-center text-t15 text-sub">아직 받은 재난문자가 없어요.</Card>}
+      {list.length > 0 && (
       <Card className="divide-y divide-sky-100">
         {list.map((a) => (
           <div key={a.alertId} className="flex flex-col gap-1.5 px-5 py-4">
@@ -377,6 +448,7 @@ function AlertFeed({ alerts }) {
           </div>
         ))}
       </Card>
+      )}
     </section>
   )
 }

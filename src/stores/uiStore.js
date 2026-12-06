@@ -69,7 +69,7 @@ const chunksOf = (text) =>
       return acc
     }, [])
 
-export function speak(text, { screen = false } = {}) {
+export function speak(text, { screen = false, retried = false } = {}) {
   const synth = typeof window !== 'undefined' ? window.speechSynthesis : null
   if (!text) return
   if (!synth || typeof window.SpeechSynthesisUtterance === 'undefined') {
@@ -98,11 +98,15 @@ export function speak(text, { screen = false } = {}) {
       if (my !== session) return // 앞 조각이 막혀 그만 읽기로 했으면 더 넣지 않아요
       const u = new SpeechSynthesisUtterance(part)
       u.lang = 'ko-KR'
-      if (koVoice) u.voice = koVoice // ④
+      if (koVoice && !retried) u.voice = koVoice // ④ (다시 읽을 때는 브라우저 기본 목소리)
       u.rate = rate
-      if (i === 0) u.onstart = () => my === session && setSpeaking(true)
+      if (i === 0) u.onstart = () => {
+        started = true
+        if (my === session) setSpeaking(true)
+      }
       if (i === parts.length - 1) u.onend = () => my === session && setSpeaking(false)
       u.onerror = (e) => {
+        started = true // 오류라도 반응은 있었어요 (⑦ 확인 안 해도 돼요)
         if (my !== session) return
         if (e.error === 'interrupted' || e.error === 'canceled') return
         setSpeaking(false)
@@ -124,8 +128,22 @@ export function speak(text, { screen = false } = {}) {
     if (!koVoice && (synth.getVoices?.() ?? []).length > 0) notify('이 컴퓨터에 한국어 음성이 없어요. 시스템 설정에서 한국어 음성을 추가해 주세요.')
   }
   // ① 방금 읽던 게 있었다면 잠깐 쉬었다가 말해요
+  let started = false
   if (wasBusy) setTimeout(start, 80)
   else start()
+  // ⑦ 크롬 음성이 멈춰 있으면 speak()를 해도 아무 일도 안 일어나요(시작도, 오류도 없음)
+  //    → 2.5초 안에 시작하지 않으면 한 번 풀어 주고(cancel·resume) 기본 목소리로 다시 읽어요. 그래도 안 되면 알려 줘요.
+  setTimeout(() => {
+    if (started || my !== session) return
+    if (!retried) {
+      synth.cancel()
+      synth.resume()
+      speak(text, { screen, retried: true })
+      return
+    }
+    setSpeaking(false)
+    notify('소리가 나지 않아요. 크롬 탭의 소리가 꺼져 있지 않은지 보고, 페이지를 새로 고치거나 크롬을 다시 켜 주세요.')
+  }, 2500)
 }
 
 // ⑥ 페이지를 열자마자 자동 읽기가 막혔으면, 처음 화면을 누를 때 다시 읽어요

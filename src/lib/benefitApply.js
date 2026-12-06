@@ -71,3 +71,9 @@ export function documentsOf(it) {
 
 // 전화번호 꺼내기 (문의 글에서)
 export const phoneOf = (it) => it?.contact?.match(/\d{2,4}-\d{3,4}-\d{4}|\b1\d{2,3}(-\d{4})?\b/)?.[0]
+
+// 신청 진행 단계 (1 신청서 작성 → 2 신청 내기 → 3 심사 중 → 4 지원금 받음). got: 실제로 받은 기록
+export const applyStep = (a, got) => (got ? 4 : a.status === 'APPLIED' ? 3 : 1)
+
+export const applyStateText = (a, got) =>
+  got ? '지원금이 들어왔어요' : a.status === 'APPLIED' ? '신청을 냈고, 주는 곳에서 심사하는 중이에요' : '신청서를 만들었지만 아직 내지 않았어요'

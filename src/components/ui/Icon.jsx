@@ -193,6 +193,12 @@ const P = {
       <path d="M19 3v4M17 5h4M8 3v2M7 4h2M20 13v2M19 14h2" />
     </>
   ),
+  edit: (
+    <>
+      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+      <path d="m13.5 6.5 4 4" />
+    </>
+  ),
   copy: (
     <>
       <rect x="8" y="8" width="12" height="12" rx="2" />

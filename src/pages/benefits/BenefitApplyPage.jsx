@@ -49,8 +49,8 @@ export default function BenefitApplyPage() {
         <Empty icon="alert" title="지원금 정보를 불러오지 못했어요" desc={d.error?.message} />
       </Screen>
     )
-  // 이미 만든 신청서가 있고 '보기'로 들어왔으면 바로 완성 화면
-  return <Wizard key={it.serviceId} it={it} saved={saved} startAt={saved && params.get('view') ? 4 : 0} />
+  // 이미 만든 신청서가 있고 '보기'로 들어왔으면 바로 완성 화면, '수정하기'로 들어왔으면 신청서 쓰기 단계부터
+  return <Wizard key={it.serviceId} it={it} saved={saved} startAt={saved && params.get('view') ? 4 : saved && params.get('edit') ? 2 : 0} />
 }
 
 function Wizard({ it, saved, startAt }) {
