@@ -173,7 +173,7 @@ export function PlacesPage({ mode = 'use' }) {
             </Choice>
           </div>
         )}
-        {center && <PlaceMap center={center} places={items} selectedId={selectedId} onSelect={pick} height={320} />}
+        {center && <PlaceMap center={center} mine={!area && loc.status === 'ok'} places={items} selectedId={selectedId} onSelect={pick} height={320} />}
         {!center && (
           <div className="grid h-[320px] place-items-center rounded-[24px] bg-sky-50 text-t15 text-sub">
             {area?.failed ? `${areaLabel({ region, district })}의 위치를 찾지 못했어요. 아래 목록에서 볼 수 있어요.` : area ? `${areaLabel({ region, district })}을(를) 찾는 중이에요…` : '내 위치를 찾는 중이에요…'}

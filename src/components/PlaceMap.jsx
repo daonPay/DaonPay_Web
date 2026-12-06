@@ -25,8 +25,13 @@ function pinHtml(category, on, unregistered) {
 const ME_HTML =
   '<div style="width:20px;height:20px;border-radius:50%;background:#1f63e0;border:4px solid #fff;box-shadow:0 0 0 8px rgba(31,99,224,.18),0 2px 6px rgba(0,0,0,.3)"></div>'
 
+// 진짜 내 위치가 아닐 때(위치 권한 없음 → 사는 곳·기본 위치, 다른 지역 보기)의 기준점: 파란 점과 헷갈리지 않게 회색 십자
+const BASE_HTML =
+  '<div style="width:22px;height:22px;border-radius:50%;border:3px dashed #64748b;background:rgba(255,255,255,.7);display:grid;place-items:center"><div style="width:6px;height:6px;border-radius:50%;background:#64748b"></div></div>'
+
 // 실제 지도 (오픈스트리트맵). places: [{ id, name, category, lat, lng }]
-export default function PlaceMap({ center, places, selectedId, onSelect, height = 300, className = '' }) {
+//   mine: center가 실제 내 위치(GPS)면 true → 파란 점, 아니면 회색 기준점
+export default function PlaceMap({ center, places, selectedId, onSelect, height = 300, className = '', mine = true }) {
   const box = useRef(null)
   const map = useRef(null)
   const layer = useRef(null)
@@ -64,9 +69,16 @@ export default function PlaceMap({ center, places, selectedId, onSelect, height 
   useEffect(() => {
     const L = window.L
     if (!ready || !L || !center) return
-    if (me.current) me.current.setLatLng([center.lat, center.lng])
-    else me.current = L.marker([center.lat, center.lng], { icon: L.divIcon({ html: ME_HTML, className: '', iconSize: [20, 20], iconAnchor: [10, 10] }), zIndexOffset: 1000, title: center.label ?? '내 위치' }).addTo(map.current)
-  }, [ready, center])
+    const icon = mine
+      ? L.divIcon({ html: ME_HTML, className: '', iconSize: [20, 20], iconAnchor: [10, 10] })
+      : L.divIcon({ html: BASE_HTML, className: '', iconSize: [22, 22], iconAnchor: [11, 11] })
+    const title = mine ? '내 위치' : `기준 위치: ${center.label ?? ''}`
+    if (me.current) {
+      me.current.setLatLng([center.lat, center.lng])
+      me.current.setIcon(icon)
+      me.current.options.title = title
+    } else me.current = L.marker([center.lat, center.lng], { icon, zIndexOffset: 1000, title }).addTo(map.current)
+  }, [ready, center, mine])
 
   // 장소 핀
   const pins = places.filter((p) => p.lat != null && p.lng != null)
@@ -121,7 +133,7 @@ export default function PlaceMap({ center, places, selectedId, onSelect, height 
         <button
           type="button"
           onClick={recenter}
-          aria-label="내 위치로"
+          aria-label={mine ? '내 위치로' : '기준 위치로'}
           className="absolute top-3 right-3 z-[500] grid size-11 place-items-center rounded-full bg-white text-brand shadow-[0_4px_12px_rgba(16,24,40,0.18)]"
         >
           <Icon name="pin" size={22} />
