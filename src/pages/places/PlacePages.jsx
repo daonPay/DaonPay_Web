@@ -3,12 +3,13 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { placeApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
 import { qk } from '../../api/queryKeys'
-import { PLACE_STATUS, REGIONS, placeCategory, shortRegion } from '../../api/labels'
+import { PLACE_STATUS, areaLabel, placeCategory } from '../../api/labels'
 import { useAuth } from '../../auth/auth'
 import { josa, listOut, sentences, useScreenSpeech } from '../../context/settings'
 import PlaceMap from '../../components/PlaceMap'
 import Icon from '../../components/ui/Icon'
-import { formatDistance, useMyLocation, walkMinutes } from '../../lib/geo'
+import { formatDistance, useAreaCenter, useMyLocation, walkMinutes } from '../../lib/geo'
+import AreaPicker from '../../components/AreaPicker'
 import { mergePlaces, useNearbyPlaces, useOsmNearby } from '../../lib/nearby'
 import { realSource } from '../../lib/osm'
 import {
@@ -17,7 +18,6 @@ import {
   Button,
   Card,
   Choice,
-  RegionPicker,
   Empty,
   ErrorBox,
   IconBox,
@@ -47,12 +47,16 @@ export function PlacesPage({ mode = 'use' }) {
   const { openLogin } = useAuth()
   const [params, setParams] = useSearchParams()
   const type = shelter ? 'SHELTER' : (params.get('type') ?? '')
+  // 다른 지역 보기: ?region=경상북도&district=의성군 (비어 있으면 내 주변)
   const region = params.get('region') ?? ''
+  const district = params.get('district') ?? ''
   const [text, setText] = useState('')
   const [keyword, setKeyword] = useState('')
   const [selectedId, setSelectedId] = useState(null)
   // ?near=home: 사는 곳(시·군·구) 기준으로 열기 (홈의 '우리 동네 재난' 알림에서 들어올 때)
   const loc = useMyLocation({ preferHome: params.get('near') === 'home' })
+  const area = useAreaCenter(region, district) // 고른 지역의 가운데
+  const center = area ? area.pos : loc.pos
 
   useEffect(() => {
     const t = setTimeout(() => setKeyword(text.trim()), 400)
@@ -67,14 +71,21 @@ export function PlacesPage({ mode = 'use' }) {
   }
 
   const near = useNearbyPlaces({
-    center: loc.pos,
+    center,
     category: type || undefined,
     exclude: shelter || type ? undefined : 'SHELTER', // 사용처 탭 '전체'에서는 대피소 빼기
     keyword,
     region,
   })
   // 지도에 공개된 주변 실제 장소 (등록 안 된 곳) — 지역을 고르면 '내 주변'이 아니라서 빼요
-  const osm = useOsmNearby({ center: loc.pos, category: type || undefined, exclude: shelter || type ? undefined : 'SHELTER', keyword, enabled: !region, radius: shelter ? 5000 : 2000 })
+  // 지도의 실제 장소(등록 안 된 곳): 내 주변이면 내 위치, 다른 지역을 고르면 그 지역 가운데에서 찾아요
+  const osm = useOsmNearby({
+    center,
+    category: type || undefined,
+    exclude: shelter || type ? undefined : 'SHELTER',
+    keyword,
+    radius: region && !district ? 15000 : shelter || district ? 5000 : 2000,
+  })
   const [onlyPay, setOnlyPay] = useState(false)
   const merged = mergePlaces(near.items, osm.items)
   const items = onlyPay
@@ -94,7 +105,7 @@ export function PlacesPage({ mode = 'use' }) {
 
   // 화면 읽어 주기: 가까운 곳부터
   const what = shelter ? '대피소' : type ? placeCategory(type).label : '지원금을 쓸 수 있는 곳'
-  const base = loc.status === 'ok' ? '내 위치' : `${loc.pos?.label ?? '기본 위치'}`
+  const base = area ? (area.pos?.label ?? areaLabel({ region, district })) : loc.status === 'ok' ? '내 위치' : `${loc.pos?.label ?? '기본 위치'}`
   const nearest = items.filter((p) => p.distance != null).slice(0, 3)
   useScreenSpeech(
     listLoading || near.locating > 0 || osm.loading
@@ -162,9 +173,13 @@ export function PlacesPage({ mode = 'use' }) {
             </Choice>
           </div>
         )}
-        {loc.pos && <PlaceMap center={loc.pos} places={items} selectedId={selectedId} onSelect={pick} height={320} />}
-        {!loc.pos && <div className="grid h-[320px] place-items-center rounded-[24px] bg-sky-50 text-t15 text-sub">내 위치를 찾는 중이에요…</div>}
-        {loc.status === 'fallback' && (
+        {center && <PlaceMap center={center} places={items} selectedId={selectedId} onSelect={pick} height={320} />}
+        {!center && (
+          <div className="grid h-[320px] place-items-center rounded-[24px] bg-sky-50 text-t15 text-sub">
+            {area?.failed ? `${areaLabel({ region, district })}의 위치를 찾지 못했어요. 아래 목록에서 볼 수 있어요.` : area ? `${areaLabel({ region, district })}을(를) 찾는 중이에요…` : '내 위치를 찾는 중이에요…'}
+          </div>
+        )}
+        {!area && loc.status === 'fallback' && (
           <div className="flex items-center gap-2 rounded-[14px] bg-sky-50 px-4 py-2.5 text-t14 text-sub">
             <Icon name="info" size={18} className="shrink-0 text-brand" />
             <span className="flex-1">
@@ -221,7 +236,18 @@ export function PlacesPage({ mode = 'use' }) {
       )}
 
       <SearchBox value={text} onChange={setText} placeholder={shelter ? '대피소 이름으로 찾기' : '이름으로 찾기 (예: 마트, 약국)'} />
-      <RegionPicker regions={REGIONS} short={shortRegion} value={region} onChange={(v) => setParam('region', v)} allLabel="내 주변 (모든 지역)" />
+      <AreaPicker
+        value={{ region, district }}
+        nearLabel={shelter ? '내 주변 대피소' : '내 주변'}
+        onChange={(v) => {
+          const next = new URLSearchParams(params)
+          for (const k of ['region', 'district', 'near']) next.delete(k)
+          if (v.region) next.set('region', v.region)
+          if (v.district) next.set('district', v.district)
+          setSelectedId(null)
+          setParams(next, { replace: true })
+        }}
+      />
 
       {needLogin && items.length > 0 && (
         <Card className="flex items-center gap-3 p-4">
@@ -258,7 +284,7 @@ export function PlacesPage({ mode = 'use' }) {
           desc={
             osm.error
               ? `주변 장소 검색에 실패했어요. ${osm.error.message}`
-              : realSource() === 'osm' && !region
+              : realSource() === 'osm'
                 ? '등록된 곳이 없고, 오픈스트리트맵에도 이 근처 장소 정보가 없어요. 카카오맵 키를 넣으면 주변 실제 장소가 보여요.'
                 : '다른 지역이나 이름으로 찾아보세요.'
           }

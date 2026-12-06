@@ -129,3 +129,25 @@ export function geocodePlace(p) {
   queue = job.catch(() => null)
   return job
 }
+
+// 고른 지역(시·도, 시·군·구)의 가운데 좌표 — 내 주변이 아닌 다른 지역의 가게·대피소를 볼 때
+//   region만 있으면 시·도 가운데, district까지 있으면 시·군·구 가운데
+export function useAreaCenter(region, district) {
+  const key = region ? `${region}|${district ?? ''}` : ''
+  const [st, setSt] = useState({ key: '', pos: null })
+  useEffect(() => {
+    if (!key) return undefined
+    let alive = true
+    geocodePlace({ sido: region, sigungu: district || undefined }).then((hit) => {
+      if (!alive) return
+      const label = district ? `${shortRegion(region)} ${district}` : region
+      setSt({ key, pos: hit ? { lat: hit.lat, lng: hit.lng, label } : null })
+    })
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  if (!key) return null
+  return { pos: st.key === key ? st.pos : null, loading: st.key !== key, failed: st.key === key && !st.pos }
+}

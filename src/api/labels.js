@@ -139,3 +139,6 @@ export function periodState(start, end) {
   if (left !== null && left <= 7) return { open: true, label: left === 0 ? '오늘 마감' : `${left}일 남음`, tone: 'danger' }
   return { open: true, label: '신청 가능', tone: 'ok' }
 }
+
+// 고른 지역 이름: { region, district } → '경북 의성군' / '경상북도 전체' / '' (내 주변)
+export const areaLabel = ({ region, district }) => (!region ? '' : district ? `${shortRegion(region)} ${district}` : `${region} 전체`)
