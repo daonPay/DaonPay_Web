@@ -119,8 +119,9 @@ export default function AdminAuto() {
       <AreaGrantList />
 
       <div className="grid gap-4 xl:grid-cols-2">
+        {/* 서버 목록에 없는 작업은 아직 서버에서 만들지 않은 것이라 꺼 둬요 */}
         {ORDER.map((k) => (
-          <JobCard key={k} jobKey={k} meta={JOBS[k]} job={byJob[k]} loading={jobs.loading} disabled={!!jobs.error} notify={notify} onChanged={() => refresh(k)} />
+          <JobCard key={k} jobKey={k} meta={JOBS[k]} job={byJob[k]} loading={jobs.loading} disabled={!!jobs.error || (!!jobs.data && !byJob[k])} notify={notify} onChanged={() => refresh(k)} />
         ))}
       </div>
 
