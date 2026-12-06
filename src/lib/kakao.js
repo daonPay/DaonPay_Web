@@ -35,7 +35,20 @@ const KAKAO_KINDS = {
     category: 'MERCHANT',
     kind: '마트',
   },
-  SHELTER: { searches: [{ keyword: '대피소' }, { keyword: '대피시설' }, { keyword: '대피장소' }], category: 'SHELTER', kind: '대피소' },
+  // 카카오맵에는 공식 대피소가 거의 없어요(의성군 20km 안에 0곳). 그래서 재난 때 대피 장소로 지정되는
+  // 학교(운동장·체육관 = 지진 옥외대피장소·임시주거시설)와 행정복지센터도 '대피할 수 있는 곳'으로 같이 보여 줘요.
+  SHELTER: {
+    searches: [{ keyword: '대피소' }, { keyword: '대피시설' }, { keyword: '대피장소' }, { code: 'SC4' }, { code: 'PO3' }],
+    keep: (d) =>
+      d.category_group_code === 'SC4'
+        ? /초등학교|중학교|고등학교/.test(d.place_name) && !/학원|분교장/.test(d.place_name)
+        : d.category_group_code === 'PO3'
+          ? /행정복지센터|주민센터|읍사무소|면사무소/.test(d.place_name)
+          : !/무더위|한파쉼터/.test(d.place_name),
+    kindOf: (d) => (d.category_group_code === 'SC4' ? '학교 운동장·체육관' : d.category_group_code === 'PO3' ? '행정복지센터' : '대피소'),
+    category: 'SHELTER',
+    kind: '대피소',
+  },
 }
 
 const MAX_PAGES = 3 // 카카오는 한 번에 15곳, 최대 3쪽(45곳)까지 줘요
@@ -77,7 +90,8 @@ export async function searchKakao(center, radius, kinds) {
           osmId: `kakao/${d.id}`,
           name: d.place_name,
           category: KAKAO_KINDS[k].category,
-          kind: KAKAO_KINDS[k].kind,
+          kind: KAKAO_KINDS[k].kindOf?.(d) ?? KAKAO_KINDS[k].kind,
+          backup: k === 'SHELTER' && (d.category_group_code === 'SC4' || d.category_group_code === 'PO3'), // 공식 대피소가 아닌 '대피할 수 있는 곳'
           lat,
           lng,
           distance: d.distance ? Number(d.distance) : distanceMeters(center, { lat, lng }),

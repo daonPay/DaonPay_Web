@@ -74,10 +74,15 @@ export function PlacesPage({ mode = 'use' }) {
     region,
   })
   // 지도에 공개된 주변 실제 장소 (등록 안 된 곳) — 지역을 고르면 '내 주변'이 아니라서 빼요
-  const osm = useOsmNearby({ center: loc.pos, category: type || undefined, exclude: shelter || type ? undefined : 'SHELTER', keyword, enabled: !region })
+  const osm = useOsmNearby({ center: loc.pos, category: type || undefined, exclude: shelter || type ? undefined : 'SHELTER', keyword, enabled: !region, radius: shelter ? 5000 : 2000 })
   const [onlyPay, setOnlyPay] = useState(false)
   const merged = mergePlaces(near.items, osm.items)
-  const items = onlyPay ? merged.filter((p) => !p.unregistered) : merged
+  const items = onlyPay
+    ? merged.filter((p) => !p.unregistered)
+    : shelter
+      ? [...merged.filter((p) => !p.backup), ...merged.filter((p) => p.backup)] // 공식 대피소 먼저, 그다음 학교·행정복지센터
+      : merged
+  const backupOnly = shelter && items.length > 0 && items.every((p) => p.backup)
   const needLogin = near.error?.needsLogin
   const listLoading = near.loading && (osm.loading || !osm.items.length)
   const selected = items.find((p) => p.id === selectedId) ?? null
@@ -260,6 +265,18 @@ export function PlacesPage({ mode = 'use' }) {
         />
       ) : (
         <>
+          {shelter && items.some((p) => p.backup) && (
+            <p className="flex gap-2 rounded-[14px] bg-sky-50 px-4 py-3 text-t14 leading-relaxed text-ink">
+              <Icon name="info" size={18} className="mt-0.5 shrink-0 text-brand" />
+              <span>
+                {backupOnly ? '이 근처에 등록된 공식 대피소 정보가 없어서, ' : ''}재난 때 대피 장소로 쓰이는 학교 운동장·체육관과 행정복지센터도 함께 보여 드려요. 정확한 지정 대피소는{' '}
+                <a href="https://www.safekorea.go.kr" target="_blank" rel="noreferrer" className="font-bold text-brand underline underline-offset-2">
+                  국민재난안전포털
+                </a>
+                에서 확인할 수 있어요.
+              </span>
+            </p>
+          )}
           <div className="-mb-2 flex items-center justify-between px-1 text-t14 text-sub">
             <span>가까운 순 · {items.length}곳</span>
             {(near.locating > 0 || osm.loading) && (
@@ -286,7 +303,7 @@ export function PlacesPage({ mode = 'use' }) {
                     <span className="truncate text-t17 font-bold text-ink">{p.name}</span>
                     <span className="truncate text-t14 text-sub">{[p.kind ?? c.label, p.address].filter(Boolean).join(' · ')}</span>
                     {p.unregistered ? (
-                      <span className="w-fit rounded-full bg-surface px-2 py-0.5 text-t12 font-bold text-sub">{shelter ? '지도 정보' : '지원금 확인 필요'}</span>
+                      <span className="w-fit rounded-full bg-surface px-2 py-0.5 text-t12 font-bold text-sub">{shelter ? (p.backup ? '대피할 수 있는 곳' : '지도 정보') : '지원금 확인 필요'}</span>
                     ) : (
                       !shelter && <span className="w-fit rounded-full bg-sky-50 px-2 py-0.5 text-t12 font-bold text-brand">지원금 사용 가능</span>
                     )}
