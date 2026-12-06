@@ -5,7 +5,8 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // Third-party browser bundles are vendored as-is and are not application source.
+  globalIgnores(['dist', 'public/vendor/**']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
