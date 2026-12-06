@@ -213,7 +213,6 @@ export function SignupPage() {
         </Field>
         <div className="flex flex-col gap-1 border-t border-sky-100 pt-5">
           <span className="text-t17 font-bold text-ink-strong">받을 수 있는 지원금을 찾아 드려요</span>
-          <span className="text-t14 text-sub">자세한 주소는 묻지 않아요. 사는 시·군·구에 재난이 나면 신청하지 않아도 알림과 지원금을 바로 보내 드려요.</span>
         </div>
         <div className="w-28">
           <Field label="나이 (만)" error={form.age !== '' && !ageOk ? '0~130 사이' : ''}>
