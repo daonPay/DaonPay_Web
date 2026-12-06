@@ -65,7 +65,7 @@ export const MATCH_STATUS = {
 
 // 사용처 종류 (서버 PlaceCategory)
 export const PLACE_CATEGORIES = {
-  MERCHANT: { label: '사용처', icon: 'store', tone: 'brand' },
+  MERCHANT: { label: '가게', icon: 'store', tone: 'brand' },
   PHARMACY: { label: '약국', icon: 'pill', tone: 'ok' },
   SHELTER: { label: '대피소', icon: 'shield', tone: 'point' },
   ETC: { label: '기타', icon: 'bag', tone: 'gray' },

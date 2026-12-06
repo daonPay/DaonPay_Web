@@ -38,7 +38,8 @@ export default function BenefitsPage() {
   const { isLoggedIn, user } = useAuth()
   const applied = myApplied(useApplied((s) => s.items), user?.userId)
   const appliedIds = new Set(applied.map((a) => a.serviceId))
-  const [search, setSearch] = useState({ text: '', topic: '' })
+  // 말로 찾기에서 넘어오면 ?q=찾을 말&topic=주제 로 바로 찾아 둬요
+  const [search, setSearch] = useState(() => ({ text: params.get('q') ?? '', topic: params.get('topic') ?? '' }))
   const profile = useBenefitProfile(useShallow(pickProfile))
   const hasAge = profile.age != null
   const query = profileQuery(profile)

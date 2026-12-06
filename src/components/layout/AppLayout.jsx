@@ -8,10 +8,10 @@ import NotificationBell from './NotificationBell'
 import { FEATURES } from '../../config/features'
 
 // 아래 탭 5개: 사용자가 하려는 일 순서(확인 → 받기 → 쓰기)
-// 5칸 대칭: 홈 · 사용처 · [QR 결제] · 대피소 · 내 정보
+// 5칸 대칭: 홈 · 가게 · [QR 결제] · 대피소 · 내 정보
 const TABS = [
   { to: '/', label: '홈', icon: 'home', end: true },
-  { to: '/places', label: '사용처', icon: 'store', match: ['/places'] },
+  { to: '/places', label: '가게', icon: 'store', match: ['/places'] },
   { to: '/qr', label: 'QR 결제', icon: 'qr', main: true, match: ['/qr', '/pay'] },
   { to: '/shelters', label: '대피소', icon: 'shield', match: ['/shelters'] },
   { to: '/my', label: '내 정보', icon: 'user', match: ['/my', '/benefits', '/welfare', ...(FEATURES.benefits ? ['/find', '/applications'] : [])] },

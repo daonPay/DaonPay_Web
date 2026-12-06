@@ -93,7 +93,7 @@ export function PlacesPage({ mode = 'use' }) {
     listLoading || near.locating > 0 || osm.loading
       ? null
       : sentences(
-          shelter ? '대피소 화면이에요. 위급하면 바로 119에 전화하세요. 화면 위에 119 전화 버튼이 있어요.' : '사용처 화면이에요.',
+          shelter ? '대피소 화면이에요. 위급하면 바로 119에 전화하세요. 화면 위에 119 전화 버튼이 있어요.' : '가게 화면이에요. 지원금을 쓸 수 있는 가게와 약국을 보여 줘요.',
           '위쪽 지도에 장소가 표시돼 있어요.',
           near.error && !items.length
             ? near.error.message
@@ -107,7 +107,7 @@ export function PlacesPage({ mode = 'use' }) {
   )
 
   return (
-    <Screen title={shelter ? '대피소' : '사용처'}>
+    <Screen title={shelter ? '대피소' : '가게'}>
       <p className="-mt-3 px-1 text-t15 text-sub">
         {shelter ? '재난이 났을 때 몸을 피할 수 있는 곳이에요.' : '지원금으로 결제할 수 있는 곳이에요.'} 가까운 곳부터 보여 드려요.
       </p>
@@ -176,7 +176,7 @@ export function PlacesPage({ mode = 'use' }) {
               <Icon name="info" size={18} className="mt-0.5 shrink-0 text-brand" />
               {selected.category === 'SHELTER'
                 ? '지도에 공개된 대피 장소예요. 다온페이에 등록된 대피소는 아니에요.'
-                : '지도에 있는 실제 가게예요. 다온페이 사용처로 등록되지 않아 지원금 결제가 안 될 수 있어요.'}
+                : '지도에 있는 실제 가게예요. 다온페이 가게로 등록되지 않아 지원금 결제가 안 될 수 있어요.'}
             </p>
           )}
           <div className="grid grid-cols-2 gap-2">
@@ -228,7 +228,7 @@ export function PlacesPage({ mode = 'use' }) {
       )}
 
       {near.error && !items.length && !osm.loading ? (
-        <ErrorBox error={near.error} onRetry={loc.locate} loginDesc={shelter ? '대피소 목록은 로그인 후 볼 수 있어요.' : '사용처 목록은 로그인 후 볼 수 있어요.'} />
+        <ErrorBox error={near.error} onRetry={loc.locate} loginDesc={shelter ? '대피소 목록은 로그인 후 볼 수 있어요.' : '가게 목록은 로그인 후 볼 수 있어요.'} />
       ) : listLoading ? (
         <Skeleton rows={4} />
       ) : items.length === 0 ? (

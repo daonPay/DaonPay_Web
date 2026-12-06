@@ -37,7 +37,7 @@ function StandardHome() {
           '다온페이 홈이에요.',
           '받은 재난지원금을 QR 하나로 바로 쓸 수 있어요.',
           '화면 가운데에 로그인과 회원가입 버튼이 있어요.',
-          '아래에는 사용처, 약국, 대피소 바로가기와 말로 찾기 버튼이 있어요.',
+          '아래에는 가게, 약국, 대피소 바로가기와 말로 찾기 버튼이 있어요.',
         )
       : fund.loading || places.loading
         ? null
@@ -49,8 +49,8 @@ function StandardHome() {
             fund.data?.noWallet && '아직 받은 지원금이 없어요.',
             fund.data && '지원금 칸을 누르면 어떤 지원금인지와 쓴 내역을 자세히 볼 수 있어요.',
             suggestSentence(suggest),
-            '그 아래에 QR 결제 버튼과 사용처 보기 버튼이 있어요.',
-            '사용처, 약국, 대피소 바로가기와 말로 찾기, 지원금 목록 보기, 더 받을 지원금 찾기, 내 신청 내역 버튼도 있어요.',
+            '그 아래에 QR 결제 버튼과 가게 보기 버튼이 있어요.',
+            '가게, 약국, 대피소 바로가기와 말로 찾기, 지원금 목록 보기, 더 받을 지원금 찾기, 내 신청 내역 버튼도 있어요.',
             places.data?.content?.length > 0 && `지금 쓸 수 있는 곳은 ${listOut(places.data.content.map((p) => p.name))}이에요.`,
           ),
   )
@@ -115,7 +115,7 @@ function StandardHome() {
               QR 결제
             </Button>
             <Button to="/places" variant="sky" icon="store">
-              사용처 보기
+              가게 보기
             </Button>
           </div>
         </Card>

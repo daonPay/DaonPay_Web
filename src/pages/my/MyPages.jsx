@@ -23,7 +23,7 @@ export function MyPage() {
           isLoggedIn ? `${user?.name ?? '회원'}님으로 로그인돼 있어요.` : '지금은 로그인하지 않고 둘러보는 중이에요.',
           fund.data && `쓸 수 있는 돈은 ${won(fund.data.balance)}, 받은 지원금은 ${won(fund.data.totalGranted)}이에요.`,
           isLoggedIn && '내 지원금 자세히 보기 버튼을 누르면 어떤 지원금인지와 쓴 내역을 볼 수 있어요.',
-          'QR 결제, 사용처, 대피소로 가는 메뉴가 있어요.',
+          'QR 결제, 가게, 대피소로 가는 메뉴가 있어요.',
           `보기 설정에서 화면 모드는 ${MODES[mode ?? 'standard'].label}이에요.`,
           `글자 크기를 바꿀 수 있어요. 지금 글자 크기는 ${josa(FONT_SIZES.find((f) => f.key === fontSize)?.label, '이에요/예요')}.`,
           `읽는 빠르기는 ${josa(SPEECH_RATES.find((r) => r.key === speechRate)?.label, '이에요/예요')}.`,
@@ -82,9 +82,9 @@ export function MyPage() {
         <Row to="/benefits/find" icon="search" title="지원금 찾아보기" desc="질문에 답하고 더 받을 수 있는 지원금 찾기" />
         <Row to="/benefits/applied" icon="file" title="내 신청 내역" desc="신청서 · 신청한 지원금" />
         <Row to="/qr" icon="qr" title="QR 결제" desc="가게에서 보여 주기" />
-        <Row to="/places" icon="store" title="사용처" desc="지원금을 쓸 수 있는 가게 · 약국" />
+        <Row to="/places" icon="store" title="가게" desc="지원금을 쓸 수 있는 가게 · 약국" />
         <Row to="/shelters" icon="shield" tone="point" title="대피소" desc="가까운 대피소 찾기" />
-        {user?.role === 'ADMIN' && <Row to="/admin" icon="shield" title="관리자 화면" desc="사용처 · 지원금 · 단말기 관리" />}
+        {user?.role === 'ADMIN' && <Row to="/admin" icon="shield" title="관리자 화면" desc="가게 · 지원금 · 단말기 관리" />}
         {FEATURES.benefits && <Row to="/applications" icon="file" title="내 신청" desc="지원금 진행 상황" />}
       </List>
 
