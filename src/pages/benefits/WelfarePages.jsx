@@ -13,6 +13,8 @@ import { pickProfile, profileQuery, useBenefitProfile } from '../../lib/benefitP
 import Icon from '../../components/ui/Icon'
 import { Button, Card, Choice, Empty, IconBox, Pill, Screen, Skeleton, inputCls } from '../../components/ui/kit'
 import { APPLY_METHODS, APPLY_STATUS, appliedOf, useApplied } from '../../lib/benefitApply'
+import { amountSentence, expectedOf } from '../../lib/benefitAmount'
+import ExpectedAmount from '../../components/ExpectedAmount'
 
 // 받을 수 있는 지원금 찾기
 // ① 나이만 넣어도 바로 목록 (나이 기준)  ② '조건 더 넣기'로 성별·세대주·자녀·혼자 사는지까지 → 더 정확하게
@@ -258,6 +260,8 @@ export function MatchPill({ result, big }) {
 
 // 지원금 한 장 (목록) — j: 판정 결과(없으면 표시 안 함), rec: 회원 맞춤, received: 이미 받은 지원금
 export function BenefitCard({ it, j, rec, received, applied }) {
+  const profile = useBenefitProfile(useShallow(pickProfile))
+  const e = expectedOf(it, profile)
   return (
     <Link to={`/benefits/${encodeURIComponent(it.serviceId)}`} className="group">
       <Card className={`flex flex-col gap-2.5 p-5 transition-colors group-hover:bg-sky-50/40 ${j?.result === 'NOT_ELIGIBLE' ? 'opacity-60' : ''}`}>
@@ -278,6 +282,7 @@ export function BenefitCard({ it, j, rec, received, applied }) {
         </div>
         <span className="text-t18 leading-snug font-bold text-ink-strong">{it.serviceName}</span>
         {it.summary && <span className="line-clamp-2 text-t15 leading-relaxed text-sub">{it.summary}</span>}
+        <ExpectedAmount e={e} compact />
         <span className="flex items-center justify-between gap-2 text-t14 text-mute">
           <span className="truncate">{[it.agency, it.deadline].filter(Boolean).join(' · ')}</span>
           <Icon name="chevronRight" size={18} className="shrink-0 text-sky-400" />
@@ -326,6 +331,7 @@ export function BenefitInfoPage() {
         `${it.serviceName}이에요.`,
         received && `이미 받은 지원금이에요. ${won(received.amount)}을 받았어요.`,
         j && `${MATCH[j.result].label}이에요.`,
+        amountSentence(expectedOf(it, profile), true),
         ...rows.map((r) => `${r.label}은 ${r.rule}이에요. ${r.status === 'ok' ? '맞아요.' : r.status === 'fail' ? '맞지 않아요.' : '확인이 필요해요.'}`),
         ...SECTIONS.slice(0, 4).map(([t, v]) => `${t}. ${v}`),
       ),
@@ -338,6 +344,7 @@ export function BenefitInfoPage() {
           received && '이미 받은 지원금이에요.',
           !received && applied && (applied.status === 'READY' ? '신청서를 만들어 두었어요. 아직 내지 않았어요.' : `${date(applied.appliedAt)}에 신청했어요. 결과를 기다리는 중이에요.`),
           j && `${MATCH[j.result].label}이에요.`,
+          amountSentence(expectedOf(it, profile)),
           rows.length > 0 && `받는 조건은 ${rows.length}가지예요.`,
           it.summary,
           '전체 읽어 주기 버튼을 누르면 자세한 내용을 읽어 드려요.',
@@ -365,6 +372,7 @@ export function BenefitInfoPage() {
               <h2 className="text-t24 leading-snug font-bold text-ink-strong">{it.serviceName}</h2>
               {(it.purpose || it.summary) && <p className="text-t16 leading-relaxed text-ink">{it.purpose || it.summary}</p>}
               <p className="text-t14 text-sub">{it.agency}</p>
+              <ExpectedAmount e={expectedOf(it, profile)} />
               <Button variant="sky" size="md" icon="volume" onClick={readAll} data-no-speak className="self-start">
                 전체 읽어 주기
               </Button>

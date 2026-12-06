@@ -15,6 +15,8 @@ import { useMyGrants } from '../../lib/myGrants'
 import Icon from '../../components/ui/Icon'
 import { BottomAction, Button, Card, Choice, Empty, ErrorBox, IconBox, Input, Pill, Screen, Skeleton } from '../../components/ui/kit'
 import { MatchPill } from './WelfarePages'
+import { expectedOf } from '../../lib/benefitAmount'
+import ExpectedAmount from '../../components/ExpectedAmount'
 
 // 지원금 찾아보기 (/benefits/find)
 // 질문에 하나씩 답하면, 받을 수 있는 지원금 중 아직 안 받은 것을 골라 바로 신청까지 이어 줘요.
@@ -238,6 +240,7 @@ function Result({ topics, profile, onBack, onRestart }) {
               </div>
               <span className="text-t18 leading-snug font-bold text-ink-strong">{it.serviceName}</span>
               {it.summary && <span className="line-clamp-2 text-t15 leading-relaxed text-sub">{it.summary}</span>}
+              {!received && <ExpectedAmount e={expectedOf(it, profile)} compact />}
               <div className="grid grid-cols-2 gap-2">
                 <Button to={`/benefits/${encodeURIComponent(it.serviceId)}`} variant="sky" size="md" icon="list">
                   조건 보기

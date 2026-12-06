@@ -13,6 +13,8 @@ import { pickProfile, useBenefitProfile } from '../../lib/benefitProfile'
 import Icon from '../../components/ui/Icon'
 import { BottomAction, Button, Card, Choice, Empty, Field, Input, NeedLogin, Pill, Screen, Skeleton } from '../../components/ui/kit'
 import { ConditionTable } from './WelfarePages'
+import { expectedOf } from '../../lib/benefitAmount'
+import ExpectedAmount from '../../components/ExpectedAmount'
 
 // 지원금 신청하기 (/benefits/:id/apply)
 // 지원금은 주는 곳(정부·지자체)에서 받아요. 앱은 신청 길을 한 단계씩 안내하고, 창구에 보여 줄 '신청서'를 만들어 줘요.
@@ -116,6 +118,7 @@ function Wizard({ it, saved, startAt }) {
       {step === 0 && (
         <>
           <h2 className="text-t24 leading-snug font-bold text-ink-strong">받는 조건을 확인해요</h2>
+          <ExpectedAmount e={expectedOf(it, profile)} />
           <ConditionTable rows={rows} />
           {j.result === 'NOT_ELIGIBLE' && (
             <p role="alert" className="rounded-[14px] bg-danger-soft px-4 py-3 text-t15 font-medium text-danger">
@@ -280,9 +283,12 @@ function Wizard({ it, saved, startAt }) {
 // ⑤ 신청서 완성: 창구에 보여 주거나, 온라인·전화로 신청할 때 보면서 말해요
 function Done({ it, form, method, place, applyUrl, phone, saved, onEdit, onApplied }) {
   const { speak } = useSettings()
+  const profile = useBenefitProfile(useShallow(pickProfile))
+  const e = expectedOf(it, profile)
   const applied = saved?.status === 'APPLIED'
   const rows = [
     ['신청할 지원금', it.serviceName],
+    ...(e ? [['예상 지원금', `${e.main} (예상)`]] : []),
     ['이름', form.name],
     ['연락처', form.phone || '적지 않음'],
     ['사는 곳', form.address],

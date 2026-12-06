@@ -5,6 +5,8 @@ import { qk } from '../api/queryKeys'
 import { won } from '../api/labels'
 import { useAuth } from '../auth/auth'
 import AccessBar from '../components/AccessBar'
+import BenefitSuggest from '../components/BenefitSuggest'
+import { suggestSentence, useBenefitSuggestions } from '../lib/benefitSuggest'
 import VoiceAsk from '../components/VoiceAsk'
 import Icon from '../components/ui/Icon'
 import { sentences, useScreenSpeech, useSettings } from '../context/settings'
@@ -30,6 +32,7 @@ export default function SeniorHome() {
   const { speak } = useSettings()
   const fund = useApi(qk.fund, () => fundApi.me(), { enabled: isLoggedIn })
   const balance = fund.data?.balance
+  const suggest = useBenefitSuggestions()
 
   useScreenSpeech(
     !isLoggedIn
@@ -44,6 +47,7 @@ export default function SeniorHome() {
         : sentences(
             `${user?.name ?? '회원'}님, 안녕하세요.`,
             balance != null && `지금 쓸 수 있는 돈은 ${won(balance)}이에요.`,
+            suggestSentence(suggest),
             '큰 버튼 네 개가 있어요. QR로 결제, 쓸 수 있는 가게, 내 지원금, 가까운 대피소예요.',
             '그 아래에는 받을 수 있는 지원금 버튼과 지원금 찾고 신청하기 버튼이 있어요.',
             '다시 듣고 싶으면 맨 위의 이 화면 듣기 버튼을 눌러 주세요.',
@@ -90,6 +94,9 @@ export default function SeniorHome() {
           </Link>
         </div>
       )}
+
+      {/* 지금 신청할 수 있는 지원금 (내 상황에 맞춰 바로) */}
+      <BenefitSuggest s={suggest} big max={1} />
 
       {/* 큰 그림 버튼 4개 */}
       <nav aria-label="자주 쓰는 기능" className="grid grid-cols-2 gap-3">

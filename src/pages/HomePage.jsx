@@ -5,6 +5,8 @@ import { qk } from '../api/queryKeys'
 import { disasterType, placeCategory, won } from '../api/labels'
 import { useAuth } from '../auth/auth'
 import AccessBar from '../components/AccessBar'
+import BenefitSuggest from '../components/BenefitSuggest'
+import { suggestSentence, useBenefitSuggestions } from '../lib/benefitSuggest'
 import ModePicker from '../components/ModePicker'
 import VoiceAsk from '../components/VoiceAsk'
 import Icon from '../components/ui/Icon'
@@ -26,6 +28,7 @@ function StandardHome() {
   const fund = useApi(qk.fund, () => fundApi.me(), { enabled: isLoggedIn })
   const places = useApi(qk.whitelist({ page: 0, size: 4 }), () => whitelistApi.list({ page: 0, size: 4 }), { enabled: isLoggedIn })
   const disasters = useApi(qk.disasters({ status: 'ONGOING', size: 1 }), () => disasterApi.list({ status: 'ONGOING', page: 0, size: 1 }), { enabled: FEATURES.disasters })
+  const suggest = useBenefitSuggestions()
 
   // 화면 읽어 주기: 지금 홈에 보이는 내용
   useScreenSpeech(
@@ -45,6 +48,7 @@ function StandardHome() {
             fund.data?.totalGranted > 0 && `지금까지 받은 지원금은 ${won(fund.data.totalGranted)}이에요.`,
             fund.data?.noWallet && '아직 받은 지원금이 없어요.',
             fund.data && '지원금 칸을 누르면 어떤 지원금인지와 쓴 내역을 자세히 볼 수 있어요.',
+            suggestSentence(suggest),
             '그 아래에 QR 결제 버튼과 사용처 보기 버튼이 있어요.',
             '사용처, 약국, 대피소 바로가기와 말로 찾기, 지원금 목록 보기, 더 받을 지원금 찾기, 내 신청 내역 버튼도 있어요.',
             places.data?.content?.length > 0 && `지금 쓸 수 있는 곳은 ${listOut(places.data.content.map((p) => p.name))}이에요.`,
@@ -135,6 +139,9 @@ function StandardHome() {
           </div>
         </Card>
       )}
+
+      {/* 지금 신청할 수 있는 지원금 (내 상황에 맞춰 바로) */}
+      <BenefitSuggest s={suggest} />
 
       {/* ② 종류별 바로가기 */}
       <div className="grid grid-cols-3 gap-2">
