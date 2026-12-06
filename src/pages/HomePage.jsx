@@ -5,6 +5,8 @@ import { qk } from '../api/queryKeys'
 import { disasterType, placeCategory, won } from '../api/labels'
 import { useAuth } from '../auth/auth'
 import AccessBar from '../components/AccessBar'
+import AreaAlert from '../components/AreaAlert'
+import { areaAlertSentence, useAreaAlerts } from '../lib/areaAlerts'
 import BenefitSuggest from '../components/BenefitSuggest'
 import { suggestSentence, useBenefitSuggestions } from '../lib/benefitSuggest'
 import ModePicker from '../components/ModePicker'
@@ -29,6 +31,7 @@ function StandardHome() {
   const places = useApi(qk.whitelist({ page: 0, size: 4 }), () => whitelistApi.list({ page: 0, size: 4 }), { enabled: isLoggedIn })
   const disasters = useApi(qk.disasters({ status: 'ONGOING', size: 1 }), () => disasterApi.list({ status: 'ONGOING', page: 0, size: 1 }), { enabled: FEATURES.disasters })
   const suggest = useBenefitSuggestions()
+  const alerts = useAreaAlerts() // 사는 시·군·구에 온 재난 위험 · 지원금 입금
 
   // 화면 읽어 주기: 지금 홈에 보이는 내용
   useScreenSpeech(
@@ -43,6 +46,7 @@ function StandardHome() {
         ? null
         : sentences(
             '다온페이 홈이에요.',
+            areaAlertSentence(alerts),
             '맨 위의 이 화면 듣기 버튼을 누르면 언제든 화면을 읽어 드려요. 그 아래에서 글자 크기와 쉬운 화면을 바꿀 수 있어요.',
             fund.data && `${user?.name ?? '회원'}님이 쓸 수 있는 지원금은 ${won(fund.data.balance)}이에요.`,
             fund.data?.totalGranted > 0 && `지금까지 받은 지원금은 ${won(fund.data.totalGranted)}이에요.`,
@@ -59,6 +63,9 @@ function StandardHome() {
     <div className="flex flex-col gap-6">
       {/* 보기 도우미: 읽어 주기 · 글자 크기 · 쉬운 화면 */}
       <AccessBar />
+
+      {/* 사는 곳에 재난이 났거나 지원금이 들어왔으면 맨 위에 */}
+      {isLoggedIn && <AreaAlert alerts={alerts} />}
 
       {/* 진행 중 재난 (서버 준비되면 FEATURES.disasters 켜기) */}
       {FEATURES.disasters && disasters.data?.content?.[0] && (

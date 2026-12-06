@@ -24,6 +24,7 @@ import { LoginPage, SignupPage } from './pages/auth/AuthPages'
 import { MyPage } from './pages/my/MyPages'
 import { BenefitFindPage, BenefitInfoPage } from './pages/benefits/WelfarePages'
 import { FundHistoryPage } from './pages/my/FundHistoryPage'
+import ProfilePage from './pages/my/ProfilePage'
 import { PlaceDetailPage, PlacesPage } from './pages/places/PlacePages'
 import PayPage from './pages/qr/PayPage'
 import QrPage from './pages/qr/QrPage'
@@ -67,6 +68,7 @@ export default function App() {
             <Route path="pay/:code" element={<PayPage />} />
             <Route path="my" element={<MyPage />} />
             <Route path="my/fund" element={<FundHistoryPage />} />
+            <Route path="my/profile" element={<ProfilePage />} />
             {/* 지원금: 받을 수 있는 · 받은 · 전체 목록 + 지원금별 받는 조건 */}
             <Route path="benefits" element={<BenefitsPage />} />
             {/* 지원금 찾아보기(질문 → 찾은 지원금) · 내 신청 내역 · 지원금별 신청하기 */}

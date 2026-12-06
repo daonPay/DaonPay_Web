@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { userApi } from '../api/endpoints'
 import { deriveUser, useAuthStore } from '../stores/authStore'
+import { useBenefitProfile } from '../lib/benefitProfile'
 
 // 로그인 훅: 상태는 Zustand(useAuthStore)에, 화면 이동이 필요한 동작은 여기에서 만들어요.
 // 예전 AuthContext와 같은 모양을 돌려줘서 화면 코드는 그대로 써요.
@@ -21,6 +22,14 @@ export function useAuth() {
     if (!res?.accessToken) throw new Error('로그인 응답에 토큰이 없어요.')
     const u = { userId: res.userId, name: res.name, role: res.role, email }
     useAuthStore.getState().setSession(res.accessToken, u)
+    // 다른 기기에서 로그인해도 가입 때 넣은 나이·사는 곳·형편으로 바로 맞춰 보이게 (서버에 /users/me가 생기면)
+    userApi
+      .me()
+      .then((me) => {
+        const { setField } = useBenefitProfile.getState()
+        for (const k of ['age', 'region', 'district', 'incomeBracket']) if (me?.[k] != null && me[k] !== '') setField(k, me[k])
+      })
+      .catch(() => {})
     return u
   }, [])
 

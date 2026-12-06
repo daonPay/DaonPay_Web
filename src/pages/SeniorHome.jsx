@@ -5,6 +5,8 @@ import { qk } from '../api/queryKeys'
 import { won } from '../api/labels'
 import { useAuth } from '../auth/auth'
 import AccessBar from '../components/AccessBar'
+import AreaAlert from '../components/AreaAlert'
+import { areaAlertSentence, useAreaAlerts } from '../lib/areaAlerts'
 import BenefitSuggest from '../components/BenefitSuggest'
 import { suggestSentence, useBenefitSuggestions } from '../lib/benefitSuggest'
 import VoiceAsk from '../components/VoiceAsk'
@@ -33,6 +35,7 @@ export default function SeniorHome() {
   const fund = useApi(qk.fund, () => fundApi.me(), { enabled: isLoggedIn })
   const balance = fund.data?.balance
   const suggest = useBenefitSuggestions()
+  const alerts = useAreaAlerts() // 사는 시·군·구에 온 재난 위험 · 지원금 입금
 
   useScreenSpeech(
     !isLoggedIn
@@ -46,6 +49,7 @@ export default function SeniorHome() {
         ? null
         : sentences(
             `${user?.name ?? '회원'}님, 안녕하세요.`,
+            areaAlertSentence(alerts),
             balance != null && `지금 쓸 수 있는 돈은 ${won(balance)}이에요.`,
             suggestSentence(suggest),
             '큰 버튼 네 개가 있어요. QR로 결제, 쓸 수 있는 가게, 내 지원금, 가까운 대피소예요.',
@@ -57,6 +61,9 @@ export default function SeniorHome() {
   return (
     <div className="flex flex-col gap-5">
       <AccessBar big />
+
+      {/* 사는 곳에 재난이 났거나 지원금이 들어왔으면 맨 위에 */}
+      {isLoggedIn && <AreaAlert alerts={alerts} big />}
 
       {isLoggedIn ? (
         <button

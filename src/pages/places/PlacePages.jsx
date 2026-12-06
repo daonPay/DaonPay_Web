@@ -16,6 +16,7 @@ import {
   BottomAction,
   Button,
   Card,
+  Choice,
   RegionPicker,
   Empty,
   ErrorBox,
@@ -50,7 +51,8 @@ export function PlacesPage({ mode = 'use' }) {
   const [text, setText] = useState('')
   const [keyword, setKeyword] = useState('')
   const [selectedId, setSelectedId] = useState(null)
-  const loc = useMyLocation()
+  // ?near=home: 사는 곳(시·군·구) 기준으로 열기 (홈의 '우리 동네 재난' 알림에서 들어올 때)
+  const loc = useMyLocation({ preferHome: params.get('near') === 'home' })
 
   useEffect(() => {
     const t = setTimeout(() => setKeyword(text.trim()), 400)
@@ -142,6 +144,19 @@ export function PlacesPage({ mode = 'use' }) {
 
       {/* 지도 */}
       <div className="flex flex-col gap-2">
+        {/* 내 위치 ↔ 사는 곳(회원가입 때 넣은 시·군·구): 사는 동네에 재난이 났을 때 그곳 대피소·가게를 바로 봐요 */}
+        {loc.home && !region && (
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="지도 기준">
+            <Choice on={loc.status === 'ok' || loc.status === 'fallback'} onClick={loc.locate} className="!py-2.5 !text-t15">
+              <Icon name="pin" size={18} />
+              내 위치
+            </Choice>
+            <Choice on={loc.status === 'home'} onClick={loc.goHome} className="!py-2.5 !text-t15">
+              <Icon name="home" size={18} />
+              사는 곳 ({loc.home.district})
+            </Choice>
+          </div>
+        )}
         {loc.pos && <PlaceMap center={loc.pos} places={items} selectedId={selectedId} onSelect={pick} height={320} />}
         {!loc.pos && <div className="grid h-[320px] place-items-center rounded-[24px] bg-sky-50 text-t15 text-sub">내 위치를 찾는 중이에요…</div>}
         {loc.status === 'fallback' && (

@@ -2,7 +2,9 @@ import { Link } from 'react-router-dom'
 import { fundApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
 import { qk } from '../../api/queryKeys'
-import { won } from '../../api/labels'
+import { incomeLabel, shortRegion, won } from '../../api/labels'
+import { useShallow } from 'zustand/react/shallow'
+import { pickProfile, useBenefitProfile } from '../../lib/benefitProfile'
 import { FEATURES } from '../../config/features'
 import { useAuth } from '../../auth/auth'
 import { FONT_SIZES, MODES, SPEECH_RATES, josa, sentences, useScreenSpeech, useSettings } from '../../context/settings'
@@ -13,6 +15,7 @@ const ROLE = { VULNERABLE: '먼저 돕는 분', GENERAL: '일반', ADMIN: '관�
 
 export function MyPage() {
   const { isLoggedIn, user, logout } = useAuth()
+  const profile = useBenefitProfile(useShallow(pickProfile))
   const { fontSize, setFontSize, voiceGuide, setVoiceGuide, mode, setMode, notify, speak, speechRate, setSpeechRate } = useSettings()
   const fund = useApi(qk.fund, () => fundApi.me(), { enabled: isLoggedIn })
   useScreenSpeech(
@@ -53,6 +56,23 @@ export function MyPage() {
             </Button>
           </div>
         </Card>
+      )}
+
+      {/* 가입 정보: 지원금 추천 · 재난 알림/지역 지급 대상 · 가게·대피소 기준 위치에 써요 */}
+      {isLoggedIn && (
+        <Link to="/my/profile" className="flex items-center gap-3 rounded-[24px] bg-white p-4 shadow-[0_1px_2px_rgba(31,99,224,0.04),0_6px_20px_rgba(31,99,224,0.07)]">
+          <IconBox name="home" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-t16 font-bold text-ink-strong">
+              {profile.region && profile.district ? `${shortRegion(profile.region)} ${profile.district}에 살아요` : '사는 시·군·구를 알려 주세요'}
+            </span>
+            <span className="text-t14 text-sub">
+              {[profile.age != null && `만 ${profile.age}세`, profile.incomeBracket && `형편 ${incomeLabel(profile.incomeBracket)}`].filter(Boolean).join(' · ') ||
+                '재난 알림과 지원금을 사는 곳으로 보내 드려요'}
+            </span>
+          </span>
+          <span className="text-t14 font-bold text-brand">바꾸기</span>
+        </Link>
       )}
 
       {isLoggedIn && (

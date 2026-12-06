@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { shortRegion } from '../api/labels'
+import { useBenefitProfile } from './benefitProfile'
 
 // 내 위치를 못 찾을 때 보여 줄 기본 위치: 대구소프트웨어마이스터고 근처 (대구 달성군 구지면)
 export const DEFAULT_CENTER = { lat: 35.6626, lng: 128.4136, label: '대구 달성군 구지면' }
@@ -17,33 +19,54 @@ export const formatDistance = (m) => (m == null ? '' : m < 1000 ? `${m}m` : `${(
 export const walkMinutes = (m) => (m == null ? null : Math.max(1, Math.round(m / 67))) // 걸음 약 4km/h
 
 // 내 위치 (브라우저 위치 권한). https 또는 localhost에서만 동작해요.
-export function useMyLocation() {
+// 위치를 못 찾으면 회원가입 때 넣은 '사는 곳(시·군·구)'을 기준으로 보여 줘요. 그것도 없으면 기본 위치.
+// goHome(): 내 위치 대신 사는 곳(예: 경상북도 의성군)을 기준으로 보기 — 사는 곳에 재난이 났을 때 그 동네 대피소·가게 보기
+export function homeArea() {
+  const { region, district } = useBenefitProfile.getState()
+  return region && district ? { region, district, label: `${shortRegion(region)} ${district}` } : null
+}
+
+async function homeCenter() {
+  const home = homeArea()
+  if (!home) return null
+  const hit = await geocodePlace({ sido: home.region, sigungu: home.district })
+  return hit ? { lat: hit.lat, lng: hit.lng, label: `사는 곳(${home.label})`, home: true } : null
+}
+
+export function useMyLocation({ preferHome = false } = {}) {
   const [state, setState] = useState({ pos: null, status: 'loading', message: '' })
+
+  const fallback = useCallback((message) => {
+    setState({ pos: DEFAULT_CENTER, status: 'fallback', message })
+    homeCenter().then((pos) => pos && setState((s) => (s.status === 'fallback' ? { ...s, pos } : s)))
+  }, [])
 
   const locate = useCallback(() => {
     if (!navigator.geolocation) {
-      setState({ pos: DEFAULT_CENTER, status: 'fallback', message: '이 브라우저는 위치 찾기를 지원하지 않아요.' })
+      fallback('이 브라우저는 위치 찾기를 지원하지 않아요.')
       return
     }
     setState((s) => ({ ...s, status: 'loading' }))
     navigator.geolocation.getCurrentPosition(
       (p) => setState({ pos: { lat: p.coords.latitude, lng: p.coords.longitude, label: '내 위치' }, status: 'ok', message: '' }),
-      (e) =>
-        setState({
-          pos: DEFAULT_CENTER,
-          status: 'fallback',
-          message: e.code === 1 ? '위치 권한이 꺼져 있어요.' : '내 위치를 찾지 못했어요.',
-        }),
+      (e) => fallback(e.code === 1 ? '위치 권한이 꺼져 있어요.' : '내 위치를 찾지 못했어요.'),
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
     )
-  }, [])
+  }, [fallback])
 
-  useEffect(() => {
-    const t = setTimeout(locate, 0)
-    return () => clearTimeout(t)
+  const goHome = useCallback(async () => {
+    setState((s) => ({ ...s, status: 'loading' }))
+    const pos = await homeCenter()
+    if (pos) setState({ pos, status: 'home', message: '' })
+    else locate()
   }, [locate])
 
-  return { ...state, locate }
+  useEffect(() => {
+    const t = setTimeout(preferHome ? goHome : locate, 0)
+    return () => clearTimeout(t)
+  }, [locate, goHome, preferHome])
+
+  return { ...state, locate, goHome, home: homeArea() }
 }
 
 // ── 주소 → 좌표 (서버 지도 API가 생기기 전 임시) ──
