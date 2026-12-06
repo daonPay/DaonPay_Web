@@ -19,8 +19,10 @@ export function bracketFromIncome(monthly, size) {
   if (monthly == null || monthly === '' || !size) return null
   const n = Number(monthly)
   if (!Number.isFinite(n) || n < 0) return null
-  const percent = Math.round((n / medianOf(size)) * 100)
-  const bracket = CUTS.find(([p]) => percent <= p)?.[1] ?? 'HIGH'
+  const median = medianOf(size)
+  const percent = Math.round((n / median) * 100) // 화면에 보여 줄 대략의 비율
+  // 서버(IncomeBracket.fromMonthlyIncome)와 똑같이 '원' 단위로 비교해요 (경계에서 둘이 다르게 나오지 않게)
+  const bracket = CUTS.find(([p]) => n <= Math.floor((median * p) / 100))?.[1] ?? 'HIGH'
   return { bracket, percent }
 }
 

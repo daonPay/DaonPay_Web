@@ -11,10 +11,13 @@ export const userApi = {
   signup: (body) => http.post('/users/signup', body, { auth: false }),
   // { email, password } → { accessToken, userId, name, role }   (테스트 계정은 email 자리에 'test')
   login: (body) => http.post('/users/login', body, { auth: false }),
-  // 내 가입 정보 (서버 요청 중: docs/회원정보API_요청서.md) → { userId, email, name, age, region, district, incomeBracket, ... }
+  // 내 가입 정보 → { userId, email, name, role, age, region, district, incomeBracket, monthlyIncome, householdSize, gender, householdHead, childrenCount }
   me: () => http.get('/users/me'),
   // 내 가입 정보 바꾸기 { age?, region?, district?, incomeBracket? } — 바꾼 시·군·구로 재난 알림·지역 지급 대상이 바뀌어요
   updateMe: (body) => http.patch('/users/me', body),
+  // 월 소득 기준 안내 → { profileComplete, incomeBracket, bracketLabel, medianIncomeGuide, basicLivelihoodIncomePotential,
+  //   emergencyWelfareIncomePotential, temporaryDisasterSupportIncomePotential, guidance: [] }
+  incomeAssessment: () => http.get('/users/me/income-assessment'),
 }
 
 export const fundApi = {

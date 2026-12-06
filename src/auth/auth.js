@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { userApi } from '../api/endpoints'
 import { deriveUser, useAuthStore } from '../stores/authStore'
-import { useBenefitProfile } from '../lib/benefitProfile'
+import { fillProfileFromServer } from '../lib/benefitProfile'
 
 // 로그인 훅: 상태는 Zustand(useAuthStore)에, 화면 이동이 필요한 동작은 여기에서 만들어요.
 // 예전 AuthContext와 같은 모양을 돌려줘서 화면 코드는 그대로 써요.
@@ -26,8 +26,7 @@ export function useAuth() {
     userApi
       .me()
       .then((me) => {
-        const { setField } = useBenefitProfile.getState()
-        for (const k of ['age', 'region', 'district', 'incomeBracket', 'monthlyIncome', 'householdSize']) if (me?.[k] != null && me[k] !== '') setField(k, me[k])
+        fillProfileFromServer(me)
       })
       .catch(() => {})
     return u

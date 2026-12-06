@@ -29,6 +29,8 @@ export const qk = {
 
   paymentRequest: (code) => ['payments', String(code)],
   notifications: (filter = {}) => ['notifications', filter],
+  me: ['users', 'me'],
+  incomeAssessment: ['users', 'me', 'income-assessment'],
   disasters: (filter = {}) => ['disasters', filter],
 
   // 서버 준비 전 화면 (config/features.js)

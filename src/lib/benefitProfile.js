@@ -41,3 +41,15 @@ export const pickProfile = (s) => ({
 export function profileQuery(p) {
   return p.region ? { region: p.region } : {}
 }
+
+// 서버 GET/PATCH /api/users/me 응답으로 이 기기의 조건을 채워요 (다른 기기에서 로그인해도 같은 조건)
+//   서버: gender('MALE'|'FEMALE'), householdHead, childrenCount → 앱: gender, householder, hasChildren
+export function fillProfileFromServer(me) {
+  if (!me) return
+  const { setField } = useBenefitProfile.getState()
+  for (const k of ['age', 'region', 'district', 'incomeBracket', 'monthlyIncome', 'householdSize']) if (me[k] != null && me[k] !== '') setField(k, me[k])
+  if (me.householdSize != null) setField('livesAlone', me.householdSize === 1)
+  if (me.gender === 'MALE' || me.gender === 'FEMALE') setField('gender', me.gender)
+  if (me.householdHead != null) setField('householder', me.householdHead)
+  if (me.childrenCount != null) setField('hasChildren', me.childrenCount > 0)
+}
