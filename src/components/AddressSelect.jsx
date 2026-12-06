@@ -20,7 +20,7 @@ export default function AddressSelect({ value, onChange, big = false }) {
           className={`${inputCls} select-arrow min-w-[9rem] flex-1`}
           aria-label="사는 곳 (시·도)"
         >
-          <option value="">시·도</option>
+          <option value="">도·광역시 (예: 경상북도)</option>
           {REGIONS.map((r) => (
             <option key={r} value={r}>
               {r}
@@ -34,7 +34,7 @@ export default function AddressSelect({ value, onChange, big = false }) {
           className={`${inputCls} select-arrow min-w-[9rem] flex-1 disabled:opacity-50`}
           aria-label="사는 곳 (시·군·구)"
         >
-          <option value="">시·군·구</option>
+          <option value="">시·군·구 (예: 의성군)</option>
           {districts.map((d) => (
             <option key={d} value={d}>
               {d}
