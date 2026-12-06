@@ -72,7 +72,9 @@ export async function searchOsm(center, radius, kinds) {
 
 // 실제 장소 찾기: 카카오 키가 있으면 카카오맵(국내 정보 정확), 없으면 오픈스트리트맵
 export const realSource = () => (KAKAO_KEY ? 'kakao' : 'osm')
-export const searchReal = (center, radius, kinds) => (KAKAO_KEY ? searchKakao(center, radius, kinds) : searchOsm(center, radius, kinds))
+// 카카오가 안 되면(키가 없거나, 이 주소가 카카오에 등록되지 않음 — 예: 아이패드에서 http://10.x.x.x:5173) 오픈스트리트맵으로 대신 찾아요
+export const searchReal = (center, radius, kinds) =>
+  KAKAO_KEY ? searchKakao(center, radius, kinds).catch(() => searchOsm(center, radius, kinds)) : searchOsm(center, radius, kinds)
 
 // 좌표 → 시·도 / 시·군·구 / 상세 주소 (서버 장소 등록에 필요)
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
