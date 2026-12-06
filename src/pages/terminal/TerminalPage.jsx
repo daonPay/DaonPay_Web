@@ -133,7 +133,7 @@ function Station({ cred }) {
           <Icon name="store" size={26} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-t18 font-bold text-ink-strong">{cred.placeName || `사용처 #${cred.placeId}`}</span>
+          <span className="truncate text-t18 font-bold text-ink-strong">{cred.placeName || `가게 #${cred.placeId}`}</span>
           <span className="truncate text-t14 text-sub">
             {cred.name} · {cred.code}
           </span>

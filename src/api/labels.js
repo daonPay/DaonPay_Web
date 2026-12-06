@@ -23,6 +23,20 @@ export const REGIONS = [
   '서울특별시', '부산광역시', '대구광역시', '인천광역시', '광주광역시', '대전광역시', '울산광역시', '세종특별자치시',
   '경기도', '강원특별자치도', '충청북도', '충청남도', '전북특별자치도', '전라남도', '경상북도', '경상남도', '제주특별자치도',
 ]
+// 집안 형편 (서버 IncomeBracket = 소득 구간) — 정확한 금액은 묻지 않고 가장 가까운 것을 골라요
+// 어르신이 '소득 구간' 같은 말을 몰라도 고를 수 있게 화면에는 쉬운 말만 써요.
+//   label: 내 형편 (고르는 버튼·내 정보)   rule: 지원금 조건 (이 형편까지 받을 수 있어요)
+export const INCOME_BRACKETS = [
+  { key: 'LOW', label: '많이 어려워요', rule: '형편이 많이 어려운 집' },
+  { key: 'LOWER_MIDDLE', label: '조금 어려워요', rule: '형편이 조금 어려운 집까지' },
+  { key: 'MIDDLE', label: '보통이에요', rule: '형편이 보통인 집까지' },
+  { key: 'UPPER_MIDDLE', label: '조금 넉넉해요', rule: '형편이 조금 넉넉한 집까지' },
+  { key: 'HIGH', label: '넉넉해요', rule: '형편과 상관없이 누구나' },
+]
+export const incomeLabel = (k) => INCOME_BRACKETS.find((b) => b.key === k)?.label ?? k
+export const incomeRule = (k) => INCOME_BRACKETS.find((b) => b.key === k)?.rule ?? k
+export const incomeRank = (k) => INCOME_BRACKETS.findIndex((b) => b.key === k)
+
 export const shortRegion = (r) =>
   r.replace(/(특별자치시|특별자치도|특별시|광역시)$/, '').replace(/^(충청|전라|경상)(남|북)도$/, (_, a, b) => `${a[0]}${b}`).replace(/도$/, '')
 
@@ -51,7 +65,7 @@ export const MATCH_STATUS = {
 
 // 사용처 종류 (서버 PlaceCategory)
 export const PLACE_CATEGORIES = {
-  MERCHANT: { label: '사용처', icon: 'store', tone: 'brand' },
+  MERCHANT: { label: '가게', icon: 'store', tone: 'brand' },
   PHARMACY: { label: '약국', icon: 'pill', tone: 'ok' },
   SHELTER: { label: '대피소', icon: 'shield', tone: 'point' },
   ETC: { label: '기타', icon: 'bag', tone: 'gray' },
@@ -77,15 +91,15 @@ export const PROPOSAL_STATUS = {
   REJECTED: { label: '반려', tone: 'gray' },
 }
 
-export const ROLES = { GENERAL: '일반', VULNERABLE: '우선 지원 대상', ADMIN: '관리자' }
+export const ROLES = { GENERAL: '일반', VULNERABLE: '먼저 돕는 분', ADMIN: '관리자' }
 
 export const ELIGIBILITY_TYPES = {
   REGION: '사는 곳',
   DAMAGE_TYPE: '피해 종류',
   DAMAGE: '피해 종류',
-  INCOME: '소득',
+  INCOME: '집안 형편',
   AGE: '나이',
-  HOUSEHOLD: '가구',
+  HOUSEHOLD: '함께 사는 가족',
   HOUSING: '주택',
 }
 
@@ -125,3 +139,6 @@ export function periodState(start, end) {
   if (left !== null && left <= 7) return { open: true, label: left === 0 ? '오늘 마감' : `${left}일 남음`, tone: 'danger' }
   return { open: true, label: '신청 가능', tone: 'ok' }
 }
+
+// 고른 지역 이름: { region, district } → '경북 의성군' / '경상북도 전체' / '' (내 주변)
+export const areaLabel = ({ region, district }) => (!region ? '' : district ? `${shortRegion(region)} ${district}` : `${region} 전체`)

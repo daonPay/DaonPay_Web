@@ -1,77 +1,50 @@
-import { useEffect, useState } from 'react'
-import { useAuth } from '../auth/auth'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useAuthStore } from '../stores/authStore'
 
-// 화면에서 API를 부르는 훅
-// const { data, error, loading, reload } = useApi(() => walletApi.me(), [deps])
-// - deps(숫자·글자)나 로그인 상태가 바뀌면 다시 불러와요.
-export function useApi(fn, deps = [], { enabled = true } = {}) {
-  const { token } = useAuth()
-  const [tick, setTick] = useState(0)
-  const key = JSON.stringify([...deps, token, tick, enabled])
-  const [state, setState] = useState({ key: null, data: null, error: null })
+// 화면에서 서버 데이터를 불러오는 훅 (TanStack Query 위에서 동작)
+//   const fund = useApi(qk.fund, () => fundApi.me(), { enabled: isLoggedIn })
+//   → { data, error, loading, reload, query }
+// - 키(api/queryKeys.js)가 같으면 여러 화면이 같은 캐시를 써요.
+// - 키 뒤에 '누구로 로그인했는지'를 자동으로 붙여요. 다른 계정의 캐시가 섞여 보이지 않게요.
+// - 돌려주는 모양(data·error·loading·reload)은 예전 훅과 같아서 화면 코드는 거의 그대로예요.
+//   TanStack Query의 원래 결과가 필요하면 query를 쓰면 돼요.
+function useOwner() {
+  return useAuthStore((s) => (s.token ? (s.saved?.userId ?? 'me') : 'guest'))
+}
 
-  useEffect(() => {
-    if (!enabled) return undefined
-    let alive = true
-    fn()
-      .then((data) => alive && setState({ key, data, error: null }))
-      .catch((error) => alive && setState({ key, data: null, error }))
-    return () => {
-      alive = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
-
-  const fresh = state.key === key
+export function useApi(key, fn, { enabled = true, ...options } = {}) {
+  const owner = useOwner()
+  const query = useQuery({ queryKey: [...key, { owner }], queryFn: () => fn(), enabled, ...options })
   return {
-    data: enabled ? state.data : null,
-    error: enabled && fresh ? state.error : null,
-    loading: enabled && !fresh,
-    reload: () => setTick((t) => t + 1),
+    data: enabled ? (query.data ?? null) : null,
+    error: enabled ? (query.error ?? null) : null,
+    loading: enabled && query.isPending,
+    reload: () => query.refetch(),
+    query,
   }
 }
 
-// 페이지 단위 목록 (더 보기)
-// const list = usePaged((page) => merchantApi.list({ keyword, page, size: 20 }), [keyword])
-export function usePaged(fn, deps = [], { enabled = true } = {}) {
-  const { token } = useAuth()
-  const [tick, setTick] = useState(0)
-  const key = JSON.stringify([...deps, token, tick, enabled])
-  const [want, setWant] = useState({ key: null, page: 0 })
-  const page = want.key === key ? want.page : 0
-  const [st, setSt] = useState({ key: null, page: -1, items: [], total: 0, totalPages: 0, error: null })
-
-  useEffect(() => {
-    if (!enabled) return undefined
-    let alive = true
-    fn(page)
-      .then((res) => {
-        if (!alive) return
-        const content = res?.content ?? []
-        setSt((prev) => ({
-          key,
-          page,
-          items: page > 0 && prev.key === key ? [...prev.items, ...content] : content,
-          total: res?.totalElements ?? content.length,
-          totalPages: res?.totalPages ?? 1,
-          error: null,
-        }))
-      })
-      .catch((error) => alive && setSt((prev) => ({ ...prev, key, page, items: prev.key === key ? prev.items : [], error })))
-    return () => {
-      alive = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, page])
-
-  const fresh = st.key === key
+// 페이지 단위 목록 (더 보기) — 서버 응답 { content, totalElements, totalPages }
+//   const list = usePaged(qk.places(filter), (page) => placeApi.list({ ...filter, page, size: 20 }))
+export function usePaged(key, fn, { enabled = true, ...options } = {}) {
+  const owner = useOwner()
+  const query = useInfiniteQuery({
+    queryKey: [...key, { owner, paged: true }],
+    queryFn: ({ pageParam }) => fn(pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last, _all, lastPage) => (lastPage + 1 < (last?.totalPages ?? 1) ? lastPage + 1 : undefined),
+    enabled,
+    ...options,
+  })
+  const pages = query.data?.pages ?? []
   return {
-    items: enabled && fresh ? st.items : [],
-    loading: enabled && !(fresh && st.page === page),
-    error: enabled && fresh ? st.error : null,
-    total: fresh ? st.total : 0,
-    hasMore: fresh && page + 1 < st.totalPages,
-    loadMore: () => setWant({ key, page: page + 1 }),
-    reload: () => setTick((t) => t + 1),
+    items: enabled ? pages.flatMap((p) => p?.content ?? []) : [],
+    loading: enabled && (query.isPending || query.isFetchingNextPage),
+    error: enabled ? (query.error ?? null) : null,
+    total: pages[0]?.totalElements ?? pages[0]?.content?.length ?? 0,
+    hasMore: !!query.hasNextPage,
+    loadMore: () => query.fetchNextPage(),
+    reload: () => query.refetch(),
+    query,
   }
 }

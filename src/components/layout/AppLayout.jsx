@@ -1,19 +1,20 @@
 import { useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useSettings } from '../../context/settings'
+import { describeDom } from '../../stores/uiStore'
 import Icon from '../ui/Icon'
 import Logo from '../ui/Logo'
 import NotificationBell from './NotificationBell'
 import { FEATURES } from '../../config/features'
 
 // 아래 탭 5개: 사용자가 하려는 일 순서(확인 → 받기 → 쓰기)
-// 5칸 대칭: 홈 · 사용처 · [QR 결제] · 대피소 · 내 정보
+// 5칸 대칭: 홈 · 가게 · [QR 결제] · 대피소 · 내 정보
 const TABS = [
   { to: '/', label: '홈', icon: 'home', end: true },
-  { to: '/places', label: '사용처', icon: 'store', match: ['/places'] },
+  { to: '/places', label: '가게', icon: 'store', match: ['/places'] },
   { to: '/qr', label: 'QR 결제', icon: 'qr', main: true, match: ['/qr', '/pay'] },
   { to: '/shelters', label: '대피소', icon: 'shield', match: ['/shelters'] },
-  { to: '/my', label: '내 정보', icon: 'user', match: ['/my', ...(FEATURES.benefits ? ['/benefits', '/find', '/applications'] : [])] },
+  { to: '/my', label: '내 정보', icon: 'user', match: ['/my', '/benefits', '/welfare', ...(FEATURES.benefits ? ['/find', '/applications'] : [])] },
 ]
 
 const isActive = (t, pathname) =>
@@ -22,7 +23,7 @@ const isActive = (t, pathname) =>
 // 모바일 우선 화면 틀: PC에서도 가운데 480px 폭으로 보여요.
 export default function AppLayout() {
   const { pathname } = useLocation()
-  const { toast, voiceGuide, speak, speaking, replay, stopSpeaking, spokenAt } = useSettings()
+  const { toast, voiceGuide, speak, speaking, readScreen, spokenAt, senior } = useSettings()
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -34,10 +35,8 @@ export default function AppLayout() {
     const changedAt = Date.now()
     const t = setTimeout(() => {
       if (spokenAt.current >= changedAt) return
-      const main = document.querySelector('main')
-      const h1 = main?.querySelector('h1')?.textContent
-      const h2 = [...(main?.querySelectorAll('h2') ?? [])].map((e) => e.textContent).filter(Boolean)
-      if (h1) speak(`${h1} 화면이에요.${h2.length ? ` 이 화면에는 ${h2.join(', ')}이 있어요.` : ''}`, { screen: true })
+      const text = describeDom()
+      if (text) speak(text, { screen: true })
     }, 1500)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -51,21 +50,19 @@ export default function AppLayout() {
             <Logo />
           </Link>
           <div className="flex items-center gap-2">
-            {/* 화면 읽어 주기가 켜져 있을 때: 이 화면 다시 듣기 / 멈추기 */}
-            {voiceGuide && (
-              <button
-                type="button"
-                data-no-speak
-                onClick={speaking ? stopSpeaking : replay}
-                aria-label={speaking ? '읽기 멈추기' : '이 화면 다시 듣기'}
-                className={`flex h-11 items-center gap-1.5 rounded-full px-3.5 text-t14 font-bold ring-1 transition-colors ${
-                  speaking ? 'bg-point text-white ring-point' : 'bg-white text-brand ring-sky-100 hover:bg-sky-50'
-                }`}
-              >
-                <Icon name="volume" size={20} />
-                {speaking ? '멈추기' : '다시 듣기'}
-              </button>
-            )}
+            {/* 어느 화면에서든 한 번 눌러 지금 화면을 소리로 듣기 (읽는 중엔 멈추기) */}
+            <button
+              type="button"
+              data-no-speak
+              onClick={readScreen}
+              aria-label={speaking ? '읽기 멈추기' : '이 화면 소리로 듣기'}
+              className={`flex items-center gap-1.5 rounded-full font-bold ring-1 transition-colors ${senior ? 'h-12 px-4 text-t16' : 'h-11 px-3.5 text-t14'} ${
+                speaking ? 'bg-point text-white ring-point' : 'bg-white text-brand ring-sky-100 hover:bg-sky-50'
+              }`}
+            >
+              <Icon name={speaking ? 'x' : 'volume'} size={senior ? 22 : 20} />
+              {speaking ? '멈추기' : '듣기'}
+            </button>
             <NotificationBell />
           </div>
         </header>
@@ -87,15 +84,15 @@ export default function AppLayout() {
                     to={t.to}
                     end={t.end}
                     aria-current={on ? 'page' : undefined}
-                    className={`flex flex-col items-center gap-0.5 rounded-[14px] py-1.5 text-t13 ${on ? 'font-bold text-brand' : 'font-medium text-sub'}`}
+                    className={`flex flex-col items-center gap-0.5 rounded-[14px] py-1.5 ${senior ? 'text-t15' : 'text-t13'} ${on ? 'font-bold text-brand' : 'font-medium text-sub'}`}
                   >
                     {t.main ? (
-                      <span className={`-mt-5 mb-0.5 grid size-14 place-items-center rounded-full text-white shadow-[0_8px_18px_rgba(31,99,224,0.35)] ring-4 ring-white ${on ? 'bg-brand' : 'bg-gradient-to-br from-sky-400 to-brand'}`}>
-                        <Icon name={t.icon} size={26} strokeWidth={2.2} />
+                      <span className={`-mt-5 mb-0.5 grid ${senior ? 'size-16' : 'size-14'} place-items-center rounded-full text-white shadow-[0_8px_18px_rgba(31,99,224,0.35)] ring-4 ring-white ${on ? 'bg-brand' : 'bg-gradient-to-br from-sky-400 to-brand'}`}>
+                        <Icon name={t.icon} size={senior ? 30 : 26} strokeWidth={2.2} />
                       </span>
                     ) : (
-                      <span className={`grid h-8 w-12 place-items-center rounded-full ${on ? 'bg-sky-50' : ''}`}>
-                        <Icon name={t.icon} size={24} strokeWidth={on ? 2.2 : 1.9} />
+                      <span className={`grid ${senior ? 'h-10 w-14' : 'h-8 w-12'} place-items-center rounded-full ${on ? 'bg-sky-50' : ''}`}>
+                        <Icon name={t.icon} size={senior ? 28 : 24} strokeWidth={on ? 2.2 : 1.9} />
                       </span>
                     )}
                     {t.label}

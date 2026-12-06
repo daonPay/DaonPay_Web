@@ -17,6 +17,9 @@ export const OSM_KINDS = [
       `nwr["emergency"="assembly_point"](${a});`,
       `nwr["amenity"="shelter"]["shelter_type"!~"public_transport|picnic_shelter|weather_shelter|lean_to|basic_hut"](${a});`,
       `nwr["name"~"대피소|대피시설|대피장소"](${a});`,
+      // 공식 대피소 정보가 적어서 학교(운동장·체육관)와 행정복지센터도 같이 찾아요
+      `nwr["amenity"="school"]["name"~"초등학교|중학교|고등학교"](${a});`,
+      `nwr["amenity"="townhall"]["name"~"행정복지센터|주민센터|읍사무소|면사무소"](${a});`,
     ],
   },
 ]
@@ -25,6 +28,8 @@ const categoryOf = (tags) => {
   if (tags.amenity === 'pharmacy') return { category: 'PHARMACY', kind: '약국' }
   if (tags.shop === 'convenience') return { category: 'MERCHANT', kind: '편의점' }
   if (/^(supermarket|grocery|greengrocer)$/.test(tags.shop ?? '')) return { category: 'MERCHANT', kind: '마트' }
+  if (tags.amenity === 'school') return { category: 'SHELTER', kind: '학교 운동장·체육관', backup: true }
+  if (tags.amenity === 'townhall') return { category: 'SHELTER', kind: '행정복지센터', backup: true }
   return { category: 'SHELTER', kind: '대피소' }
 }
 
@@ -87,6 +92,8 @@ export function reverseAddress(lat, lng, tags = {}) {
     const sido = fullSido(a)
     if (REGIONS.includes(sido)) {
       // '경기 성남시 분당구 …'처럼 시 아래 구가 있으면 시군구에 같이 넣어요
+      // 세종특별자치시는 시·군·구가 없어요 → 시·군·구 칸에 '세종시', 나머지는 모두 상세 주소
+      if (sido === '세종특별자치시') return Promise.resolve({ sido, sigungu: '세종시', address: [b, ...rest].join(' ') })
       const second = /시$/.test(b) && /구$/.test(rest[0] ?? '') ? `${b} ${rest.shift()}` : b
       return Promise.resolve({ sido, sigungu: second, address: rest.join(' ') })
     }

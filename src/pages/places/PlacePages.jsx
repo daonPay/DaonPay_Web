@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { placeApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
-import { PLACE_STATUS, REGIONS, placeCategory, shortRegion } from '../../api/labels'
+import { qk } from '../../api/queryKeys'
+import { PLACE_STATUS, areaLabel, placeCategory } from '../../api/labels'
 import { useAuth } from '../../auth/auth'
 import { josa, listOut, sentences, useScreenSpeech } from '../../context/settings'
 import PlaceMap from '../../components/PlaceMap'
 import Icon from '../../components/ui/Icon'
-import { formatDistance, useMyLocation, walkMinutes } from '../../lib/geo'
+import { formatDistance, useAreaCenter, useMyLocation, walkMinutes } from '../../lib/geo'
+import AreaPicker from '../../components/AreaPicker'
 import { mergePlaces, useNearbyPlaces, useOsmNearby } from '../../lib/nearby'
 import { realSource } from '../../lib/osm'
 import {
@@ -15,7 +17,7 @@ import {
   BottomAction,
   Button,
   Card,
-  RegionPicker,
+  Choice,
   Empty,
   ErrorBox,
   IconBox,
@@ -45,11 +47,16 @@ export function PlacesPage({ mode = 'use' }) {
   const { openLogin } = useAuth()
   const [params, setParams] = useSearchParams()
   const type = shelter ? 'SHELTER' : (params.get('type') ?? '')
+  // 다른 지역 보기: ?region=경상북도&district=의성군 (비어 있으면 내 주변)
   const region = params.get('region') ?? ''
+  const district = params.get('district') ?? ''
   const [text, setText] = useState('')
   const [keyword, setKeyword] = useState('')
   const [selectedId, setSelectedId] = useState(null)
-  const loc = useMyLocation()
+  // ?near=home: 사는 곳(시·군·구) 기준으로 열기 (홈의 '우리 동네 재난' 알림에서 들어올 때)
+  const loc = useMyLocation({ preferHome: params.get('near') === 'home' })
+  const area = useAreaCenter(region, district) // 고른 지역의 가운데
+  const center = area ? area.pos : loc.pos
 
   useEffect(() => {
     const t = setTimeout(() => setKeyword(text.trim()), 400)
@@ -64,17 +71,29 @@ export function PlacesPage({ mode = 'use' }) {
   }
 
   const near = useNearbyPlaces({
-    center: loc.pos,
+    center,
     category: type || undefined,
     exclude: shelter || type ? undefined : 'SHELTER', // 사용처 탭 '전체'에서는 대피소 빼기
     keyword,
     region,
   })
   // 지도에 공개된 주변 실제 장소 (등록 안 된 곳) — 지역을 고르면 '내 주변'이 아니라서 빼요
-  const osm = useOsmNearby({ center: loc.pos, category: type || undefined, exclude: shelter || type ? undefined : 'SHELTER', keyword, enabled: !region })
+  // 지도의 실제 장소(등록 안 된 곳): 내 주변이면 내 위치, 다른 지역을 고르면 그 지역 가운데에서 찾아요
+  const osm = useOsmNearby({
+    center,
+    category: type || undefined,
+    exclude: shelter || type ? undefined : 'SHELTER',
+    keyword,
+    radius: region && !district ? 15000 : shelter || district ? 5000 : 2000,
+  })
   const [onlyPay, setOnlyPay] = useState(false)
   const merged = mergePlaces(near.items, osm.items)
-  const items = onlyPay ? merged.filter((p) => !p.unregistered) : merged
+  const items = onlyPay
+    ? merged.filter((p) => !p.unregistered)
+    : shelter
+      ? [...merged.filter((p) => !p.backup), ...merged.filter((p) => p.backup)] // 공식 대피소 먼저, 그다음 학교·행정복지센터
+      : merged
+  const backupOnly = shelter && items.length > 0 && items.every((p) => p.backup)
   const needLogin = near.error?.needsLogin
   const listLoading = near.loading && (osm.loading || !osm.items.length)
   const selected = items.find((p) => p.id === selectedId) ?? null
@@ -86,13 +105,13 @@ export function PlacesPage({ mode = 'use' }) {
 
   // 화면 읽어 주기: 가까운 곳부터
   const what = shelter ? '대피소' : type ? placeCategory(type).label : '지원금을 쓸 수 있는 곳'
-  const base = loc.status === 'ok' ? '내 위치' : `${loc.pos?.label ?? '기본 위치'}`
+  const base = area ? (area.pos?.label ?? areaLabel({ region, district })) : loc.status === 'ok' ? '내 위치' : `${loc.pos?.label ?? '기본 위치'}`
   const nearest = items.filter((p) => p.distance != null).slice(0, 3)
   useScreenSpeech(
     listLoading || near.locating > 0 || osm.loading
       ? null
       : sentences(
-          shelter ? '대피소 화면이에요. 위급하면 바로 119에 전화하세요. 화면 위에 119 전화 버튼이 있어요.' : '사용처 화면이에요.',
+          shelter ? '대피소 화면이에요. 위급하면 바로 119에 전화하세요. 화면 위에 119 전화 버튼이 있어요.' : '가게 화면이에요. 지원금을 쓸 수 있는 가게와 약국을 보여 줘요.',
           '위쪽 지도에 장소가 표시돼 있어요.',
           near.error && !items.length
             ? near.error.message
@@ -106,7 +125,7 @@ export function PlacesPage({ mode = 'use' }) {
   )
 
   return (
-    <Screen title={shelter ? '대피소' : '사용처'}>
+    <Screen title={shelter ? '대피소' : '가게'}>
       <p className="-mt-3 px-1 text-t15 text-sub">
         {shelter ? '재난이 났을 때 몸을 피할 수 있는 곳이에요.' : '지원금으로 결제할 수 있는 곳이에요.'} 가까운 곳부터 보여 드려요.
       </p>
@@ -141,9 +160,26 @@ export function PlacesPage({ mode = 'use' }) {
 
       {/* 지도 */}
       <div className="flex flex-col gap-2">
-        {loc.pos && <PlaceMap center={loc.pos} places={items} selectedId={selectedId} onSelect={pick} height={320} />}
-        {!loc.pos && <div className="grid h-[320px] place-items-center rounded-[24px] bg-sky-50 text-t15 text-sub">내 위치를 찾는 중이에요…</div>}
-        {loc.status === 'fallback' && (
+        {/* 내 위치 ↔ 사는 곳(회원가입 때 넣은 시·군·구): 사는 동네에 재난이 났을 때 그곳 대피소·가게를 바로 봐요 */}
+        {loc.home && !region && (
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="지도 기준">
+            <Choice on={loc.status === 'ok' || loc.status === 'fallback'} onClick={loc.locate} className="!py-2.5 !text-t15">
+              <Icon name="pin" size={18} />
+              내 위치
+            </Choice>
+            <Choice on={loc.status === 'home'} onClick={loc.goHome} className="!py-2.5 !text-t15">
+              <Icon name="home" size={18} />
+              사는 곳 ({loc.home.district})
+            </Choice>
+          </div>
+        )}
+        {center && <PlaceMap center={center} places={items} selectedId={selectedId} onSelect={pick} height={320} />}
+        {!center && (
+          <div className="grid h-[320px] place-items-center rounded-[24px] bg-sky-50 text-t15 text-sub">
+            {area?.failed ? `${areaLabel({ region, district })}의 위치를 찾지 못했어요. 아래 목록에서 볼 수 있어요.` : area ? `${areaLabel({ region, district })}을(를) 찾는 중이에요…` : '내 위치를 찾는 중이에요…'}
+          </div>
+        )}
+        {!area && loc.status === 'fallback' && (
           <div className="flex items-center gap-2 rounded-[14px] bg-sky-50 px-4 py-2.5 text-t14 text-sub">
             <Icon name="info" size={18} className="shrink-0 text-brand" />
             <span className="flex-1">
@@ -175,7 +211,7 @@ export function PlacesPage({ mode = 'use' }) {
               <Icon name="info" size={18} className="mt-0.5 shrink-0 text-brand" />
               {selected.category === 'SHELTER'
                 ? '지도에 공개된 대피 장소예요. 다온페이에 등록된 대피소는 아니에요.'
-                : '지도에 있는 실제 가게예요. 다온페이 사용처로 등록되지 않아 지원금 결제가 안 될 수 있어요.'}
+                : '지도에 있는 실제 가게예요. 다온페이 가게로 등록되지 않아 지원금 결제가 안 될 수 있어요.'}
             </p>
           )}
           <div className="grid grid-cols-2 gap-2">
@@ -200,7 +236,18 @@ export function PlacesPage({ mode = 'use' }) {
       )}
 
       <SearchBox value={text} onChange={setText} placeholder={shelter ? '대피소 이름으로 찾기' : '이름으로 찾기 (예: 마트, 약국)'} />
-      <RegionPicker regions={REGIONS} short={shortRegion} value={region} onChange={(v) => setParam('region', v)} allLabel="내 주변 (모든 지역)" />
+      <AreaPicker
+        value={{ region, district }}
+        nearLabel={shelter ? '내 주변 대피소' : '내 주변'}
+        onChange={(v) => {
+          const next = new URLSearchParams(params)
+          for (const k of ['region', 'district', 'near']) next.delete(k)
+          if (v.region) next.set('region', v.region)
+          if (v.district) next.set('district', v.district)
+          setSelectedId(null)
+          setParams(next, { replace: true })
+        }}
+      />
 
       {needLogin && items.length > 0 && (
         <Card className="flex items-center gap-3 p-4">
@@ -227,7 +274,7 @@ export function PlacesPage({ mode = 'use' }) {
       )}
 
       {near.error && !items.length && !osm.loading ? (
-        <ErrorBox error={near.error} onRetry={loc.locate} loginDesc={shelter ? '대피소 목록은 로그인 후 볼 수 있어요.' : '사용처 목록은 로그인 후 볼 수 있어요.'} />
+        <ErrorBox error={near.error} onRetry={loc.locate} loginDesc={shelter ? '대피소 목록은 로그인 후 볼 수 있어요.' : '가게 목록은 로그인 후 볼 수 있어요.'} />
       ) : listLoading ? (
         <Skeleton rows={4} />
       ) : items.length === 0 ? (
@@ -237,13 +284,25 @@ export function PlacesPage({ mode = 'use' }) {
           desc={
             osm.error
               ? `주변 장소 검색에 실패했어요. ${osm.error.message}`
-              : realSource() === 'osm' && !region
+              : realSource() === 'osm'
                 ? '등록된 곳이 없고, 오픈스트리트맵에도 이 근처 장소 정보가 없어요. 카카오맵 키를 넣으면 주변 실제 장소가 보여요.'
                 : '다른 지역이나 이름으로 찾아보세요.'
           }
         />
       ) : (
         <>
+          {shelter && items.some((p) => p.backup) && (
+            <p className="flex gap-2 rounded-[14px] bg-sky-50 px-4 py-3 text-t14 leading-relaxed text-ink">
+              <Icon name="info" size={18} className="mt-0.5 shrink-0 text-brand" />
+              <span>
+                {backupOnly ? '이 근처에 등록된 공식 대피소 정보가 없어서, ' : ''}재난 때 대피 장소로 쓰이는 학교 운동장·체육관과 행정복지센터도 함께 보여 드려요. 정확한 지정 대피소는{' '}
+                <a href="https://www.safekorea.go.kr" target="_blank" rel="noreferrer" className="font-bold text-brand underline underline-offset-2">
+                  국민재난안전포털
+                </a>
+                에서 확인할 수 있어요.
+              </span>
+            </p>
+          )}
           <div className="-mb-2 flex items-center justify-between px-1 text-t14 text-sub">
             <span>가까운 순 · {items.length}곳</span>
             {(near.locating > 0 || osm.loading) && (
@@ -270,7 +329,7 @@ export function PlacesPage({ mode = 'use' }) {
                     <span className="truncate text-t17 font-bold text-ink">{p.name}</span>
                     <span className="truncate text-t14 text-sub">{[p.kind ?? c.label, p.address].filter(Boolean).join(' · ')}</span>
                     {p.unregistered ? (
-                      <span className="w-fit rounded-full bg-surface px-2 py-0.5 text-t12 font-bold text-sub">{shelter ? '지도 정보' : '지원금 확인 필요'}</span>
+                      <span className="w-fit rounded-full bg-surface px-2 py-0.5 text-t12 font-bold text-sub">{shelter ? (p.backup ? '대피할 수 있는 곳' : '지도 정보') : '지원금 확인 필요'}</span>
                     ) : (
                       !shelter && <span className="w-fit rounded-full bg-sky-50 px-2 py-0.5 text-t12 font-bold text-brand">지원금 사용 가능</span>
                     )}
@@ -318,7 +377,7 @@ export function PlaceDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { requireAuth } = useAuth()
-  const place = useApi(() => placeApi.get(id), [id])
+  const place = useApi(qk.place(id), () => placeApi.get(id))
   const pd = place.data
   useScreenSpeech(
     pd &&

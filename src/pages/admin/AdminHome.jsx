@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { adminApi, placeApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import Icon from '../../components/ui/Icon'
 import { Card, IconBox } from '../../components/ui/kit'
 import { AdminTitle } from './adminUi'
@@ -9,7 +10,7 @@ const count = (q) => placeApi.list({ ...q, page: 0, size: 1 }).then((r) => r?.to
 
 // 관리자 첫 화면: 숫자 몇 개 + 자주 하는 일 바로가기
 export default function AdminHome() {
-  const stats = useApi(() =>
+  const stats = useApi(qk.adminStats, () =>
     Promise.all([
       count({}),
       count({ status: 'OPEN' }),
@@ -49,6 +50,30 @@ export default function AdminHome() {
           </Link>
         ))}
       </div>
+
+      <Link to="/admin/auto" className="group">
+        <Card className="flex flex-wrap items-center gap-4 p-5 transition-transform group-hover:-translate-y-0.5">
+          <IconBox name="refresh" tone="ok" size="lg" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-t18 font-bold text-ink-strong">자동 운영</span>
+            <span className="text-t14 text-sub">정부 공공데이터로 사용처·대피소·재난 대응·지원금을 자동으로 채워요.</span>
+          </div>
+          <Icon name="chevronRight" size={24} className="text-sky-400" />
+        </Card>
+      </Link>
+
+      <Link to="/admin/setup" className="group">
+        <Card className="flex flex-wrap items-center gap-4 bg-gradient-to-r from-brand to-sky-400 p-5 text-white transition-transform group-hover:-translate-y-0.5">
+          <span className="grid size-12 place-items-center rounded-[16px] bg-white/20">
+            <Icon name="magic" size={26} />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-t18 font-bold">시연 준비 한 번에</span>
+            <span className="text-t14 text-white/85">근처 실제 가게 등록, 단말기 발급, 체험 회원 지원금 지급을 버튼 하나로 해요.</span>
+          </div>
+          <Icon name="chevronRight" size={24} />
+        </Card>
+      </Link>
 
       <h2 className="mt-2 text-t18 font-bold text-ink-strong">시연 순서</h2>
       <div className="grid gap-3 md:grid-cols-2">

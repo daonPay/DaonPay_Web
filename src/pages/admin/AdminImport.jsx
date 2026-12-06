@@ -29,7 +29,7 @@ export default function AdminImport() {
   // 이미 서버에 등록된 장소 이름 (중복 등록 막기)
   const loadRegistered = () =>
     placeApi
-      .list({ page: 0, size: 300 })
+      .list({ page: 0, size: 1000 })
       .then((r) => setRegistered(new Set((r?.content ?? []).map((p) => p.placeName))))
       .catch(() => {})
   useEffect(() => {

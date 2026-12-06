@@ -1,11 +1,18 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { fundApi, whitelistApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { date, daysLeft, disasterType, won } from '../../api/labels'
 import { useAuth } from '../../auth/auth'
 import { sentences, useScreenSpeech } from '../../context/settings'
 import { readFundLog } from '../../lib/fundLog'
 import { readGrantInfo } from '../../lib/grantInfo'
+import { useShallow } from 'zustand/react/shallow'
+import ApplicationCard from '../../components/ApplicationCard'
+import { applyStateText, myApplied, useApplied } from '../../lib/benefitApply'
+import { findReceived } from '../../lib/benefitMatch'
+import { pickProfile, useBenefitProfile } from '../../lib/benefitProfile'
 import Icon from '../../components/ui/Icon'
 import { Button, Card, Chips, Empty, ErrorBox, IconBox, InfoRows, List, NeedLogin, Pill, Row, Screen, Section, Skeleton } from '../../components/ui/kit'
 
@@ -72,7 +79,7 @@ const timeLabel = (iso) => new Date(iso).toLocaleTimeString('ko-KR', { hour: 'nu
 export function FundHistoryPage() {
   const { isLoggedIn, user } = useAuth()
   const [filter, setFilter] = useState('all')
-  const state = useApi(() => loadHistory(user?.userId), [user?.userId], { enabled: isLoggedIn })
+  const state = useApi(qk.fundHistory, () => loadHistory(user?.userId), { enabled: isLoggedIn })
   const { data } = state
 
   const fund = data?.fund
@@ -84,6 +91,14 @@ export function FundHistoryPage() {
   const last = all[0]
   const grants = data?.grants?.list ?? []
   const grantSum = grants.reduce((n, g) => n + (Number(g.amount) || 0), 0)
+  // 내가 넣은 지원금 신청 (아직 안 받은 것 먼저)
+  const profile = useBenefitProfile(useShallow(pickProfile))
+  const applications = myApplied(
+    useApplied((st) => st.items),
+    user?.userId,
+  )
+    .map((a) => ({ a, got: findReceived(grants, { serviceId: a.serviceId, serviceName: a.name }) }))
+    .sort((x, y) => Number(!!x.got) - Number(!!y.got))
   const soonest = grants
     .map((g) => g.expiresAt)
     .filter((d) => d && daysLeft(d) >= 0)
@@ -103,6 +118,12 @@ export function FundHistoryPage() {
               .map((g) => `${g.programName || '재난지원금'} ${won(g.amount)}`)
               .join(', ')}이에요.`,
           soonest && `${date(soonest)}까지 쓸 수 있어요.`,
+          applications.length > 0 &&
+            `신청한 지원금은 ${applications.length}개예요. ${applications
+              .slice(0, 3)
+              .map(({ a, got }) => `${a.name}은 ${applyStateText(a, got)}`)
+              .join('. ')}.`,
+          applications.length > 0 && '신청서 내용 보기를 누르면 자세한 내용을, 수정하기를 누르면 신청서를 고칠 수 있어요.',
           data.placeCount > 0 && `지원금을 쓸 수 있는 곳은 ${data.placeCount}곳이에요.`,
           last && `가장 최근 내역은 ${dayLabel(last.at)} ${timeLabel(last.at)}, ${KIND[last.type]?.label} ${won(last.amount)}이에요.`,
           all.length > 0 && '받은 돈과 쓴 돈 버튼을 누르면 나눠서 볼 수 있어요.',
@@ -161,6 +182,20 @@ export function FundHistoryPage() {
               {total - grantSum > 0 && <GrantCard g={{ amount: total - grantSum, programName: grants.length ? '그 밖에 받은 지원금' : '' }} unknown />}
             </Section>
           )}
+
+          {/* 내가 넣은 지원금 신청 */}
+          <Section title="내가 신청한 지원금" action={applications.length > 0 && <Link to="/benefits/applied" className="text-t14 font-bold text-brand">모두 보기</Link>}>
+            {applications.length ? (
+              applications.map(({ a, got }, i) => <ApplicationCard key={a.serviceId} a={a} got={got} profile={profile} defaultOpen={i === 0} />)
+            ) : (
+              <Card className="flex flex-col items-center gap-3 px-5 py-6 text-center">
+                <p className="text-t16 text-sub">아직 신청한 지원금이 없어요.</p>
+                <Button to="/benefits/find" variant="sky" size="md" icon="search">
+                  받을 수 있는 지원금 찾기
+                </Button>
+              </Card>
+            )}
+          </Section>
 
           {/* 쓰는 방법 */}
           {!fund.noWallet && (
@@ -264,7 +299,8 @@ function expiryText(iso) {
 }
 
 // 지원금 한 건: 이름 · 재난 종류 · 금액 · 기관 · 받은 날 · 사용 기한 · 안내
-function GrantCard({ g, unknown = false }) {
+// link: { to, label } → 맨 아래에 '이 지원금의 조건 보기' 같은 링크 (지원금 화면에서 써요)
+export function GrantCard({ g, unknown = false, link }) {
   const d = g.disasterType ? disasterType(g.disasterType) : null
   const left = daysLeft(g.expiresAt)
   const tone = left == null ? null : left < 0 ? 'gray' : left <= 7 ? 'danger' : 'ok'
@@ -284,7 +320,7 @@ function GrantCard({ g, unknown = false }) {
       {!unknown && (
         <InfoRows
           rows={[
-            ['지급 기관', g.organization],
+            ['주는 곳', g.organization],
             ['받은 날', g.grantedAt && date(g.grantedAt)],
             ['사용 기한', g.expiresAt && `${date(g.expiresAt)}까지`],
           ]}
@@ -300,6 +336,11 @@ function GrantCard({ g, unknown = false }) {
         <p className="text-t14 leading-relaxed text-sub">
           {g.programName ? '지원 내용이 따로 적히지 않은 금액이에요.' : '지금까지 받은 지원금을 합친 금액이에요.'} 지원금 이름, 재난 종류, 사용 기한은 관리자가 지급할 때 적어 두면 여기에 보여요.
         </p>
+      )}
+      {link && (
+        <Link to={link.to} className="flex h-12 items-center justify-center gap-1.5 rounded-[14px] bg-sky-50 text-t16 font-bold text-brand">
+          {link.label} <Icon name="chevronRight" size={18} />
+        </Link>
       )}
     </Card>
   )

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { adminApi, placeApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { TERMINAL_STATUS, date, placeCategory } from '../../api/labels'
 import { useSettings } from '../../context/settings'
 import Icon from '../../components/ui/Icon'
@@ -13,8 +14,8 @@ import { selectCls } from './styles'
 // 등록하면 단말기 코드와 비밀키가 나오는데, 비밀키는 이때 한 번만 보여 줘요.
 export default function AdminTerminals() {
   const { notify } = useSettings()
-  const list = useApi(() => adminApi.terminals())
-  const places = useApi(() => placeApi.list({ page: 0, size: 100 }))
+  const list = useApi(qk.terminals, () => adminApi.terminals())
+  const places = useApi(qk.places({ page: 0, size: 100 }), () => placeApi.list({ page: 0, size: 100 }))
   const placeName = Object.fromEntries((places.data?.content ?? []).map((p) => [p.placeId, p.placeName]))
   const payable = (places.data?.content ?? []).filter((p) => p.category !== 'SHELTER')
 

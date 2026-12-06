@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { adminApi, placeApi } from '../../api/endpoints'
 import { useApi, usePaged } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { PLACE_CATEGORIES, PLACE_STATUS, REGIONS, date, placeCategory, shortRegion } from '../../api/labels'
 import { useSettings } from '../../context/settings'
 import Icon from '../../components/ui/Icon'
 import { Async, Button, Card, Field, IconBox, Input, MoreButton, Sheet, Spinner, Status } from '../../components/ui/kit'
 import { AdminTitle, Table } from './adminUi'
-import { selectCls } from './styles'
+import { boxCls, selectCls } from './styles'
 
 const STATUS_KEYS = ['OPEN', 'SUSPENDED', 'CLOSED']
 
@@ -63,8 +64,7 @@ export function AdminPlaces() {
     setParams(next, { replace: true })
   }
 
-  const list = usePaged(
-    (page) =>
+  const list = usePaged(qk.places({ category, status, region, keyword }), (page) =>
       placeApi.list({
         category: category || undefined,
         status: status || undefined,
@@ -73,7 +73,6 @@ export function AdminPlaces() {
         page,
         size: 20,
       }),
-    [category, status, region, keyword],
   )
 
   return (
@@ -101,7 +100,7 @@ export function AdminPlaces() {
             onChange={(e) => setText(e.target.value)}
             placeholder="이름으로 찾기"
             aria-label="이름으로 찾기"
-            className={`${selectCls} w-full pl-10`}
+            className={`${boxCls} w-full pr-3 pl-10`}
           />
         </div>
         <select value={category} onChange={(e) => set('category', e.target.value)} className={selectCls} aria-label="종류">
@@ -168,6 +167,10 @@ function PlaceTr({ p, onChanged }) {
         <Link to={`/admin/places/${p.placeId}`} className="font-bold text-ink-strong hover:text-brand">
           {p.placeName}
         </Link>
+        {/* 자동 운영으로 들어온 곳 (서버가 source를 주면 보여요) */}
+        {p.source && p.source !== 'MANUAL' && (
+          <span className="ml-1.5 rounded-full bg-ok-soft px-2 py-0.5 align-middle text-t12 font-bold text-ok">자동</span>
+        )}
         <div className="text-t13 text-sub">{p.address}</div>
       </td>
       <td className="px-4 py-3 whitespace-nowrap">
@@ -283,8 +286,8 @@ function CreatePlaceSheet({ onClose, onCreated }) {
 export function AdminPlaceDetail() {
   const { id } = useParams()
   const { notify } = useSettings()
-  const place = useApi(() => placeApi.get(id), [id])
-  const history = useApi(() => adminApi.statusHistory(id), [id])
+  const place = useApi(qk.place(id), () => placeApi.get(id))
+  const history = useApi(qk.placeHistory(id), () => adminApi.statusHistory(id))
   const [product, setProduct] = useState('')
   const [busy, setBusy] = useState(false)
 

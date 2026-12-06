@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { applicationApi } from '../../api/endpoints'
 import { useApi, usePaged } from '../../api/hooks'
+import { qk } from '../../api/queryKeys'
 import { DOCUMENT_STATUS, applicationStatus, canCancel, date } from '../../api/labels'
 import { useAuth } from '../../auth/auth'
 import { useSettings } from '../../context/settings'
@@ -37,7 +38,7 @@ const FILTERS = [
 export function ApplicationsPage() {
   const { isLoggedIn } = useAuth()
   const [status, setStatus] = useState('')
-  const list = usePaged((page) => applicationApi.mine({ status: status || undefined, page, size: 20 }), [status], { enabled: isLoggedIn })
+  const list = usePaged(qk.applications(status), (page) => applicationApi.mine({ status: status || undefined, page, size: 20 }), { enabled: isLoggedIn })
 
   return (
     <Screen back title="내 신청">
@@ -84,7 +85,7 @@ const FLOW = ['PENDING', 'REVIEWING', 'APPROVED']
 export function ApplicationDetailPage() {
   const { id } = useParams()
   const { notify } = useSettings()
-  const app = useApi(() => applicationApi.get(id), [id])
+  const app = useApi(qk.application(id), () => applicationApi.get(id))
   const [ask, setAsk] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)

@@ -1,5 +1,9 @@
 import { syncFundLog } from '../lib/fundLog'
 import { http } from './client'
+import { FEATURES } from '../config/features'
+
+// 서버에 아직 없는 API는 부르지 않고 바로 '없음(404)'으로 끝내요 (브라우저 콘솔에 빨간 오류가 안 남게). config/features.js에서 켜요
+const notReady = () => Promise.reject(Object.assign(new Error('서버에 아직 없는 기능이에요.'), { status: 404 }))
 
 // ─────────────────────────────────────────────
 // DaonPay_Server (main 브랜치) 에 실제로 있는 API
@@ -11,6 +15,13 @@ export const userApi = {
   signup: (body) => http.post('/users/signup', body, { auth: false }),
   // { email, password } → { accessToken, userId, name, role }   (테스트 계정은 email 자리에 'test')
   login: (body) => http.post('/users/login', body, { auth: false }),
+  // 내 가입 정보 → { userId, email, name, role, age, region, district, incomeBracket, monthlyIncome, householdSize, gender, householdHead, childrenCount }
+  me: () => http.get('/users/me'),
+  // 내 가입 정보 바꾸기 { age?, region?, district?, incomeBracket? } — 바꾼 시·군·구로 재난 알림·지역 지급 대상이 바뀌어요
+  updateMe: (body) => http.patch('/users/me', body),
+  // 월 소득 기준 안내 → { profileComplete, incomeBracket, bracketLabel, medianIncomeGuide, basicLivelihoodIncomePotential,
+  //   emergencyWelfareIncomePotential, temporaryDisasterSupportIncomePotential, guidance: [] }
+  incomeAssessment: () => http.get('/users/me/income-assessment'),
 }
 
 export const fundApi = {
@@ -31,9 +42,9 @@ export const fundApi = {
   // transactionType: SUPPORT_PAYMENT(지원금 받음) | PAYMENT(사용) | REFUND | ADJUSTMENT
   // 받은 지원금 건별 정보 (서버 구현 전, 요청서 참고)
   // → [{ grantId, amount, programName, disasterType, organization, expiresAt, memo, grantedAt }]
-  grants: () => http.get('/support-funds/me/grants'),
+  grants: () => (FEATURES.fundGrants ? http.get('/support-funds/me/grants') : notReady()),
   transactions: ({ type, page = 0, size = 50 } = {}) =>
-    http.get('/wallets/me/transactions', { query: { transactionType: type, page, size } }),
+    FEATURES.fundTransactions ? http.get('/wallets/me/transactions', { query: { transactionType: type, page, size } }) : notReady(),
 }
 
 export const qrApi = {
@@ -51,7 +62,8 @@ export const placeApi = {
 export const mapApi = {
   // 내 위치 근처 등록 장소를 가까운 순으로 → [{ placeId, name, category, address, latitude, longitude, distanceMeters, source, available }]
   // ※ 스웨거에만 있고 서버 코드는 아직이에요. 없으면 화면이 주소로 위치를 찾아 대신 보여 줘요.
-  search: ({ latitude, longitude, radiusMeters, category }) => http.get('/map/places/search', { query: { latitude, longitude, radiusMeters, category } }),
+  search: ({ latitude, longitude, radiusMeters, category }) =>
+    FEATURES.mapSearch ? http.get('/map/places/search', { query: { latitude, longitude, radiusMeters, category } }) : notReady(),
 }
 
 export const whitelistApi = {
@@ -88,6 +100,49 @@ export const adminApi = {
 
 // ── 가게 단말기 (사람 로그인 대신 단말기 코드·비밀키로 인증) ──
 const terminalHeaders = ({ code, secret }) => ({ 'X-Terminal-Code': code, 'X-Terminal-Secret': secret })
+// 자동 운영: 정부 공공데이터를 서버가 정해진 시간마다 받아 와서 사용처·대피소·재난·지원금을 채워요 (요청서: docs/자동운영API_요청서.md)
+// job: PLACES(상가정보 → 약국·편의점·마트) | SHELTERS(민방위 대피시설) | DISASTERS(긴급재난문자 → 사용처 제안) | PROGRAMS(공공서비스 혜택 → 지원금)
+//      | SATELLITE(위성 영상 → 불탄 지역 감지 → 그 지역 회원에게 지역 지급. autoApply가 꺼져 있으면 지급 대기)
+export const automationApi = {
+  jobs: () => http.get('/admin/automation'), // [{ job, enabled, schedule, regions, autoApply, lastRunAt, lastResult, lastError, totalManaged }]
+  update: (job, body) => http.patch(`/admin/automation/${job}`, body), // { enabled?, regions?, autoApply?, amountPerPerson?, minRiskLevel? } (SATELLITE의 regions는 '경상북도 의성군'처럼 시·군·구까지)
+  run: (job) => http.post(`/admin/automation/${job}/run`), // → 실행 뒤 작업 상태 { lastRunAt, lastResult: { added }, lastError, ... }
+  logs: (job, page = 0, size = 10) => http.get(`/admin/automation/${job}/logs`, { query: { page, size } }),
+  alerts: (page = 0, size = 10) => http.get('/admin/disaster-alerts', { query: { page, size } }), // 감지한 재난문자와 자동 조치
+  collectAlerts: () => http.post('/admin/disaster-alerts/collect'), // 지금 재난문자 받아 오기 → { added }
+}
+
+// 지역 지급: 재난이 난 시·군·구에 산다고 가입한 회원 모두에게 지원금을 한꺼번에 보내요 (요청서: docs/지역지급API_요청서.md)
+//   위성 자동 감지(자동 운영 SATELLITE)가 만들거나, 관리자가 AI 위성 분석 결과를 보고 직접 만들어요.
+//   status: PENDING(지급 대기) | PAID(지급 완료) | REJECTED(반려)
+export const areaGrantApi = {
+  // 몇 명이 받게 되는지 미리 보기 → { region, district, targetCount }
+  preview: (region, district) => http.get('/admin/area-grants/preview', { query: { region, district } }),
+  // { region, district, disasterType, amountPerPerson, programName?, source: 'SATELLITE'|'MANUAL', burnRatio?, burnedAreaHa?, sampleId? }
+  // 관리자가 직접 만든 것(MANUAL)은 바로 지급해요 → { areaGrantId, status, targetCount, paidCount, totalAmount, ... }
+  create: (body) => http.post('/admin/area-grants', body),
+  list: (status) => http.get('/admin/area-grants', { query: { status } }),
+  // 지급 대기를 승인하면 그때 회원들에게 지급해요
+  review: (id, approved, comment) => http.patch(`/admin/area-grants/${id}/review`, { approved, comment }),
+}
+
+// AI 분석 (Spring이 내부 FastAPI 모델로 넘겨요. 프론트는 Spring만 불러요)
+//   피해 등급 판별(XGBoost): POST /ai/damage/analyze (JSON)
+//   위성사진 변화 감지: POST /ai/damage/risk/analyze (multipart, 신고 항목 + photos 정확히 2장: 재난 전, 재난 후)
+//     → { risk_level: HIGH|MEDIUM|LOW, notification_recommended, message, notifications_created, ... }
+//     위험하면 서버가 그 시·도 회원에게 위험 안내 알림을 만들어요.
+export const aiApi = {
+  damage: (body) => http.post('/ai/damage/analyze', body),
+  satellite: (body, before, after) => {
+    const form = new FormData()
+    const fields = { floodHeightCm: 0, estimatedDamageAmount: 0, homeUninhabitable: false, urgentEvacuation: false, incomeEligible: false, duplicateSupport: false, ...body }
+    Object.entries(fields).forEach(([k, v]) => v !== null && v !== undefined && v !== '' && form.append(k, String(v)))
+    form.append('photos', before)
+    form.append('photos', after)
+    return http.post('/ai/damage/risk/analyze', form)
+  },
+}
+
 export const terminalApi = {
   authenticate: (code, secret) => http.post('/terminals/authenticate', { terminalCode: code, secret }, { auth: false }),
   // 손님 QR로 결제 → 승인되면 서버가 그 금액만큼 손님 지원금에서 빼요.
@@ -122,6 +177,47 @@ export const disasterApi = {
   get: (id) => http.get(`/disasters/${id}`),
 }
 
+// 받을 수 있는 지원금 — 서버 지원사업 API (/api/support-programs)
+// 서버 응답 { id, name, region('ALL'=전국), minAge, maxAge, maxIncomeBracket, description, eligibleTarget, applicationConditions, contact,
+//   genderRequirement(ANY|FEMALE|MALE), householdHeadRequired, minChildren }을 화면에서 쓰는 모양으로 바꿔요.
+// 서버에 나중에 생길 항목(target, content, applyMethod, documents, contact, onlineUrl, deadline, agency, supportType)은 그대로 넘겨요.
+const NO_LIMIT_AGE = 120
+// 서버 지원사업 글(applicationConditions) 끝의 '공식 안내: https://…' 주소는 따로 꺼내 '신청하러 가기' 버튼에 써요
+const URL_RE = /https?:\/\/[^\s)]+/
+export function toBenefit(p) {
+  if (!p) return p
+  const guideUrl = p.applicationConditions?.match(URL_RE)?.[0]
+  const criteriaText = p.applicationConditions?.replace(/\s*(공식 안내:\s*)?https?:\/\/[^\s)]+/g, '').trim()
+  return {
+    ...p,
+    serviceId: String(p.id),
+    serviceName: p.name,
+    summary: p.summary ?? p.description,
+    purpose: p.description,
+    target: p.target ?? p.eligibleTarget, // 누가 받나요
+    criteria: p.criteria ?? criteriaText, // 뽑는 기준 (서버 글, 주소는 빼고)
+    onlineUrl: p.onlineUrl ?? guideUrl,
+    agency: p.agency ?? (p.region === 'ALL' ? '전국' : p.region),
+    conditions: {
+      ageMin: p.minAge > 0 ? p.minAge : null,
+      ageMax: p.maxAge > 0 && p.maxAge < NO_LIMIT_AGE ? p.maxAge : null,
+      maxIncome: p.maxIncomeBracket && p.maxIncomeBracket !== 'HIGH' ? p.maxIncomeBracket : null,
+      region: p.region,
+      genders: p.genderRequirement === 'FEMALE' || p.genderRequirement === 'MALE' ? [p.genderRequirement] : undefined,
+      householderRequired: p.householdHeadRequired || undefined,
+      minChildren: p.minChildren > 0 ? p.minChildren : undefined,
+      ...(p.conditions ?? {}),
+    },
+  }
+}
+const list = (r) => (Array.isArray(r) ? r : (r?.content ?? [])).map(toBenefit)
+export const benefitApi = {
+  list: (query) => http.get('/support-programs', { query }).then(list), // ?region=&keyword=
+  get: (id) => http.get(`/support-programs/${encodeURIComponent(id)}`).then(toBenefit),
+  // 회원가입 때 넣은 나이·사는 곳·소득 구간 기준으로 서버가 고른 사업 (로그인 필요)
+  recommended: () => http.get('/support-programs/recommendations/me').then(list),
+}
+
 export const programApi = {
   list: (query) => http.get('/support-programs', { query }),
   get: (id) => http.get(`/support-programs/${id}`),
@@ -140,8 +236,26 @@ export const applicationApi = {
   cancel: (id) => http.patch(`/applications/${id}/cancel`),
 }
 
+// 알림 (서버 main): GET /notifications/me?isRead=&page=&size= → Page { content: [{ notificationId, type, title, content, link, isRead, createdAt }], totalElements }
+//   type: GRANT_RECEIVED(지원금 받음) | PAYMENT_DONE(결제) | GRANT_EXPIRING(기한 임박) | DISASTER_ALERT(재난 위험) | NEW_BENEFIT(새 지원금)
+//   예전 응답(배열, id/read/message/riskLevel)도 받을 수 있게 모양을 맞춰요.
+const toNotification = (n) => ({
+  ...n,
+  notificationId: n.notificationId ?? n.id,
+  isRead: n.isRead ?? n.read ?? false,
+  content: n.content ?? n.message,
+  type: n.type ?? (n.riskLevel ? 'DISASTER_ALERT' : undefined),
+})
 export const notificationApi = {
-  mine: (query) => http.get('/notifications/me', { query }),
+  mine: async ({ isRead, page = 0, size = 6 } = {}) => {
+    const r = await http.get('/notifications/me', { query: { isRead, page, size } })
+    if (Array.isArray(r)) {
+      const all = r.map(toNotification)
+      const list = isRead === undefined ? all : all.filter((n) => n.isRead === isRead)
+      return { content: list.slice(page * size, page * size + size), totalElements: list.length }
+    }
+    return { ...r, content: (r?.content ?? []).map(toNotification), totalElements: r?.totalElements ?? 0 }
+  },
   read: (id) => http.patch(`/notifications/${id}/read`),
   readAll: () => http.patch('/notifications/read-all'),
 }

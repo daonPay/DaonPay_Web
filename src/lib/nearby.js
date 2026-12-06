@@ -143,6 +143,7 @@ export function useOsmNearby({ center, category, exclude, keyword, enabled = tru
           name: x.name,
           category: x.category,
           kind: x.kind,
+          backup: !!x.backup,
           address: x.tags?.['addr:full'] || [x.tags?.['addr:street'], x.tags?.['addr:housenumber']].filter(Boolean).join(' '),
           phone: x.tags?.phone,
           lat: x.lat,
