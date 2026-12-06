@@ -5,15 +5,14 @@ import { useShallow } from 'zustand/react/shallow'
 import { userApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
 import { qk } from '../../api/queryKeys'
-import { districtsOf } from '../../api/districts'
-import { REGIONS } from '../../api/labels'
 import IncomeInput from '../../components/IncomeInput'
+import AddressSelect from '../../components/AddressSelect'
 import { bracketFromIncome, manText } from '../../lib/income'
 import { useAuth } from '../../auth/auth'
 import { useScreenSpeech, useSettings } from '../../context/settings'
 import { fillProfileFromServer, pickProfile, useBenefitProfile } from '../../lib/benefitProfile'
 import Icon from '../../components/ui/Icon'
-import { Button, Card, Field, Input, NeedLogin, Screen, Skeleton, inputCls } from '../../components/ui/kit'
+import { Button, Card, Field, Input, NeedLogin, Screen, Skeleton } from '../../components/ui/kit'
 
 // 내 가입 정보 (/my/profile): 나이 · 사는 곳(시·도, 시·군·구) · 한 달 소득(→ 소득 구간)
 // 이 정보로
@@ -69,7 +68,6 @@ function ProfileForm({ fromServer, assess }) {
   // 예전에 소득 구간만 넣은 회원은 소득 칸을 비워 두면 그 구간을 그대로 써요
   const bracket = bracketFromIncome(incomeWon, income.size) ?? (income.man === '' && profile.incomeBracket ? { bracket: profile.incomeBracket } : null)
   const [busy, setBusy] = useState(false)
-  const districts = districtsOf(form.region)
   const ageNum = Number(form.age)
   const ageOk = form.age !== '' && Number.isInteger(ageNum) && ageNum >= 0 && ageNum <= 130
   const ready = ageOk && form.region && form.district && bracket
@@ -117,34 +115,7 @@ function ProfileForm({ fromServer, assess }) {
             <Input type="number" inputMode="numeric" min={0} max={130} value={form.age} onChange={(e) => setForm((f) => ({ ...f, age: e.target.value }))} placeholder="예: 72" />
           </Field>
         </div>
-        <Field label="사는 곳 (시·도)">
-          <select
-            value={form.region}
-            onChange={(e) => {
-              const region = e.target.value
-              const list = districtsOf(region)
-              setForm((f) => ({ ...f, region, district: list.length === 1 ? list[0] : '' }))
-            }}
-            className={`${inputCls} select-arrow`}
-          >
-            <option value="">골라 주세요</option>
-            {REGIONS.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="시·군·구">
-          <select value={form.district} disabled={!form.region} onChange={(e) => setForm((f) => ({ ...f, district: e.target.value }))} className={`${inputCls} select-arrow disabled:opacity-50`}>
-            <option value="">{form.region ? '골라 주세요' : '시·도를 먼저 골라 주세요'}</option>
-            {districts.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <AddressSelect value={{ region: form.region, district: form.district }} onChange={(v) => setForm((f) => ({ ...f, ...v }))} />
         <IncomeInput value={income} onChange={setIncome} />
       </Card>
 
