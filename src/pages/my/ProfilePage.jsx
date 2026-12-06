@@ -3,14 +3,16 @@ import { useNavigate } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { userApi } from '../../api/endpoints'
 import { districtsOf } from '../../api/districts'
-import { INCOME_BRACKETS, REGIONS } from '../../api/labels'
+import { REGIONS } from '../../api/labels'
+import IncomeInput from '../../components/IncomeInput'
+import { bracketFromIncome } from '../../lib/income'
 import { useAuth } from '../../auth/auth'
 import { useScreenSpeech, useSettings } from '../../context/settings'
 import { pickProfile, useBenefitProfile } from '../../lib/benefitProfile'
 import Icon from '../../components/ui/Icon'
-import { Button, Card, Choice, Field, Input, NeedLogin, Screen, inputCls } from '../../components/ui/kit'
+import { Button, Card, Field, Input, NeedLogin, Screen, inputCls } from '../../components/ui/kit'
 
-// 내 가입 정보 (/my/profile): 나이 · 사는 곳(시·도, 시·군·구) · 집안 형편
+// 내 가입 정보 (/my/profile): 나이 · 사는 곳(시·도, 시·군·구) · 한 달 소득(→ 소득 구간)
 // 이 정보로
 //   - 받을 수 있는 지원금을 골라 드리고
 //   - 사는 시·군·구에 위성이 재난을 찾으면 알림과 지원금이 와요 (서버가 시·군·구로 대상을 정해요)
@@ -25,16 +27,19 @@ export default function ProfilePage() {
     age: profile.age ?? '',
     region: profile.region ?? '',
     district: profile.district ?? '',
-    incomeBracket: profile.incomeBracket ?? '',
   })
+  const [income, setIncome] = useState({ man: profile.monthlyIncome != null ? String(Math.round(profile.monthlyIncome / 10_000)) : '', size: profile.householdSize ?? null })
+  const incomeWon = income.man === '' ? null : Number(income.man) * 10_000
+  // 예전에 소득 구간만 넣은 회원은 소득 칸을 비워 두면 그 구간을 그대로 써요
+  const bracket = bracketFromIncome(incomeWon, income.size) ?? (income.man === '' && profile.incomeBracket ? { bracket: profile.incomeBracket } : null)
   const [busy, setBusy] = useState(false)
   const districts = districtsOf(form.region)
   const ageNum = Number(form.age)
   const ageOk = form.age !== '' && Number.isInteger(ageNum) && ageNum >= 0 && ageNum <= 130
-  const ready = ageOk && form.region && form.district && form.incomeBracket
+  const ready = ageOk && form.region && form.district && bracket
 
   useScreenSpeech(
-    '내 정보 바꾸기 화면이에요. 나이, 사는 곳, 시·군·구, 집안 형편을 고칠 수 있어요. 사는 시·군·구에 재난이 나면 이 정보로 알림과 지원금을 보내 드려요. 다 고치면 저장하기 버튼을 눌러 주세요.',
+    '내 정보 바꾸기 화면이에요. 나이, 사는 곳, 시·군·구, 가족 수와 한 달 소득을 고칠 수 있어요. 사는 시·군·구에 재난이 나면 이 정보로 알림과 지원금을 보내 드려요. 다 고치면 저장하기 버튼을 눌러 주세요.',
   )
 
   if (!isLoggedIn)
@@ -47,8 +52,11 @@ export default function ProfilePage() {
   const save = async () => {
     if (!ready || busy) return
     setBusy(true)
-    const body = { age: ageNum, region: form.region, district: form.district, incomeBracket: form.incomeBracket }
-    Object.entries(body).forEach(([k, v]) => setField(k, v))
+    const body = { age: ageNum, region: form.region, district: form.district, incomeBracket: bracket.bracket, monthlyIncome: incomeWon, householdSize: income.size }
+    setField('age', ageNum)
+    setField('region', form.region)
+    setField('district', form.district)
+    if (incomeWon != null) useBenefitProfile.getState().setIncome(incomeWon, income.size, bracket.bracket)
     try {
       await userApi.updateMe(body)
       notify('내 정보를 저장했어요. 재난 알림과 지원금도 바뀐 사는 곳으로 보내 드려요.')
@@ -107,16 +115,7 @@ export default function ProfilePage() {
             ))}
           </select>
         </Field>
-        <div className="flex flex-col gap-2">
-          <span className="text-t15 font-bold text-ink">집안 형편</span>
-          <div className="flex flex-wrap gap-2">
-            {INCOME_BRACKETS.map((b) => (
-              <Choice key={b.key} on={form.incomeBracket === b.key} onClick={() => setForm((f) => ({ ...f, incomeBracket: b.key }))} className="grow basis-26 !px-2 !text-t15">
-                {b.label}
-              </Choice>
-            ))}
-          </div>
-        </div>
+        <IncomeInput value={income} onChange={setIncome} />
       </Card>
 
       <Button className="w-full" icon="check" disabled={!ready} loading={busy} onClick={save}>

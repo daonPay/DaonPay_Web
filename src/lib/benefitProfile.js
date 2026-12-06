@@ -5,13 +5,17 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 // 나이·사는 곳·소득 구간은 회원가입 때 넣은 값으로 처음 채워져요. — 클라이언트 전역 상태(Zustand)
 // 서버로 보내 저장하지 않고 이 기기에만 둬요(persist). 다음에 들어와도 다시 넣지 않아도 되고,
 // 목록 화면과 상세 화면이 같은 조건을 바로 같이 써요.
-export const EMPTY_PROFILE = { age: null, region: null, district: null, incomeBracket: null, gender: null, householder: null, hasChildren: null, livesAlone: null }
+// monthlyIncome(원) · householdSize(가구원 수): 한 달 소득으로 incomeBracket을 정해요 (lib/income.js)
+export const EMPTY_PROFILE = { age: null, region: null, district: null, incomeBracket: null, monthlyIncome: null, householdSize: null, gender: null, householder: null, hasChildren: null, livesAlone: null }
 
 export const useBenefitProfile = create(
   persist(
     (set) => ({
       ...EMPTY_PROFILE,
       setField: (key, value) => set({ [key]: value }),
+      // 한 달 소득 저장: 소득 구간과 '혼자 사는지'도 같이 정해요
+      setIncome: (monthlyIncome, householdSize, incomeBracket) =>
+        set((s) => ({ monthlyIncome, householdSize, incomeBracket, livesAlone: householdSize ? householdSize === 1 : s.livesAlone })),
       reset: () => set(EMPTY_PROFILE),
     }),
     { name: 'daonpay.benefitProfile', storage: createJSONStorage(() => localStorage) },
@@ -24,6 +28,8 @@ export const pickProfile = (s) => ({
   region: s.region,
   district: s.district,
   incomeBracket: s.incomeBracket,
+  monthlyIncome: s.monthlyIncome,
+  householdSize: s.householdSize,
   gender: s.gender,
   householder: s.householder,
   hasChildren: s.hasChildren,

@@ -1,4 +1,5 @@
 import { incomeLabel, incomeRank, incomeRule, shortRegion } from '../api/labels'
+import { manText } from './income'
 
 // 지원금(공공서비스 혜택) 자격 맞춰 보기 — 3값 판정
 //
@@ -155,7 +156,7 @@ export function conditionRows(profile = {}, c = {}) {
       'income',
       '집안 형편',
       incomeRule(c.maxIncome),
-      profile.incomeBracket ? incomeLabel(profile.incomeBracket) : null,
+      profile.incomeBracket ? (profile.monthlyIncome != null ? `한 달 ${manText(profile.monthlyIncome)} (${incomeLabel(profile.incomeBracket)})` : incomeLabel(profile.incomeBracket)) : null,
       !profile.incomeBracket ? 'missing' : incomeRank(profile.incomeBracket) > incomeRank(c.maxIncome) ? 'fail' : 'ok',
     )
   }

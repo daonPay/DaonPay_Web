@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { benefitApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
-import { INCOME_BRACKETS, REGIONS, date, incomeLabel, shortRegion, won } from '../../api/labels'
+import { REGIONS, date, incomeLabel, shortRegion, won } from '../../api/labels'
+import IncomeInput from '../../components/IncomeInput'
+import { bracketFromIncome, manText } from '../../lib/income'
 import { useAuth } from '../../auth/auth'
 import { qk } from '../../api/queryKeys'
 import { sentences, useScreenSpeech, useSettings } from '../../context/settings'
@@ -64,7 +66,7 @@ export function BenefitFindPage() {
         : list.error
           ? '지원금 정보를 아직 불러올 수 없어요.'
           : sentences(
-              `만 ${profile.age}세${profile.region ? `, ${shortRegion(profile.region)}` : ''}${profile.incomeBracket ? `, 형편 ${incomeLabel(profile.incomeBracket)}` : ''} 기준으로 찾았어요.`,
+              `만 ${profile.age}세${profile.region ? `, ${shortRegion(profile.region)}` : ''}${profile.monthlyIncome != null ? `, 한 달 소득 ${manText(profile.monthlyIncome)}` : profile.incomeBracket ? `, 형편 ${incomeLabel(profile.incomeBracket)}` : ''} 기준으로 찾았어요.`,
               `받을 가능성이 높은 지원금은 ${count('LIKELY')}개, 확인이 필요한 지원금은 ${count('NEEDS_CHECK')}개예요.`,
               judged[0] && `첫 번째는 ${judged[0].it.serviceName}이에요.`,
               !more && '조건 더 넣기를 누르면 성별, 집 대표인지, 자녀가 있는지까지 맞춰 볼 수 있어요.',
@@ -139,21 +141,7 @@ export function BenefitFindPage() {
             ))}
           </select>
         </div>
-        <div className="flex flex-col gap-2">
-          <span className="text-t16 font-bold text-ink">집안 형편</span>
-          <div className="flex flex-wrap gap-2">
-            {INCOME_BRACKETS.map((b) => (
-              <Choice
-                key={b.key}
-                on={profile.incomeBracket === b.key}
-                onClick={() => set('incomeBracket', profile.incomeBracket === b.key ? null : b.key)}
-                className={`grow basis-26 !px-2 ${senior ? '!text-t16' : '!text-t15'}`}
-              >
-                {b.label}
-              </Choice>
-            ))}
-          </div>
-        </div>
+        <IncomeEdit profile={profile} big={senior} />
 
         {more ? (
           QUESTIONS.map((q) => (
@@ -498,5 +486,22 @@ function ReceivedBanner({ g }) {
       </span>
       <Icon name="chevronRight" size={22} />
     </Link>
+  )
+}
+
+// 조건 넣기의 한 달 소득 칸 (고치면 소득 구간도 같이 바뀌어요)
+function IncomeEdit({ profile, big }) {
+  const [income, setIncomeText] = useState(() => ({ man: profile.monthlyIncome != null ? String(Math.round(profile.monthlyIncome / 10_000)) : '', size: profile.householdSize ?? null }))
+  return (
+    <IncomeInput
+      big={big}
+      value={income}
+      onChange={(next) => {
+        setIncomeText(next)
+        const won = next.man === '' ? null : Number(next.man) * 10_000
+        const r = bracketFromIncome(won, next.size)
+        if (r) useBenefitProfile.getState().setIncome(won, next.size, r.bracket)
+      }}
+    />
   )
 }

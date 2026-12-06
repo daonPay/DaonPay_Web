@@ -27,7 +27,7 @@ export function useAuth() {
       .me()
       .then((me) => {
         const { setField } = useBenefitProfile.getState()
-        for (const k of ['age', 'region', 'district', 'incomeBracket']) if (me?.[k] != null && me[k] !== '') setField(k, me[k])
+        for (const k of ['age', 'region', 'district', 'incomeBracket', 'monthlyIncome', 'householdSize']) if (me?.[k] != null && me[k] !== '') setField(k, me[k])
       })
       .catch(() => {})
     return u

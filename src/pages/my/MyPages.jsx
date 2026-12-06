@@ -5,6 +5,7 @@ import { qk } from '../../api/queryKeys'
 import { incomeLabel, shortRegion, won } from '../../api/labels'
 import { useShallow } from 'zustand/react/shallow'
 import { pickProfile, useBenefitProfile } from '../../lib/benefitProfile'
+import { manText } from '../../lib/income'
 import { FEATURES } from '../../config/features'
 import { useAuth } from '../../auth/auth'
 import { FONT_SIZES, MODES, SPEECH_RATES, josa, sentences, useScreenSpeech, useSettings } from '../../context/settings'
@@ -67,7 +68,7 @@ export function MyPage() {
               {profile.region && profile.district ? `${shortRegion(profile.region)} ${profile.district}에 살아요` : '사는 시·군·구를 알려 주세요'}
             </span>
             <span className="text-t14 text-sub">
-              {[profile.age != null && `만 ${profile.age}세`, profile.incomeBracket && `형편 ${incomeLabel(profile.incomeBracket)}`].filter(Boolean).join(' · ') ||
+              {[profile.age != null && `만 ${profile.age}세`, profile.monthlyIncome != null ? `한 달 소득 ${manText(profile.monthlyIncome)}${profile.householdSize ? ` (${profile.householdSize}명)` : ''}` : profile.incomeBracket && `형편 ${incomeLabel(profile.incomeBracket)}`].filter(Boolean).join(' · ') ||
                 '재난 알림과 지원금을 사는 곳으로 보내 드려요'}
             </span>
           </span>

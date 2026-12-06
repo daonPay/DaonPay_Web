@@ -4,7 +4,9 @@ import { useShallow } from 'zustand/react/shallow'
 import { benefitApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
 import { qk } from '../../api/queryKeys'
-import { INCOME_BRACKETS, REGIONS, shortRegion } from '../../api/labels'
+import { REGIONS, shortRegion } from '../../api/labels'
+import IncomeInput from '../../components/IncomeInput'
+import { bracketFromIncome } from '../../lib/income'
 import { useAuth } from '../../auth/auth'
 import { sentences, useScreenSpeech } from '../../context/settings'
 import { MATCH, findReceived, judge } from '../../lib/benefitMatch'
@@ -30,6 +32,14 @@ export default function BenefitFinderPage() {
   const [topics, setTopics] = useState([])
   const profile = useBenefitProfile(useShallow(pickProfile))
   const setField = useBenefitProfile((s) => s.setField)
+  // 한 달 소득: 고칠 때마다 소득 구간도 바로 맞춰요 (적다 만 칸은 화면에만 두고 저장하지 않아요)
+  const [income, setIncomeText] = useState(() => ({ man: profile.monthlyIncome != null ? String(Math.round(profile.monthlyIncome / 10_000)) : '', size: profile.householdSize ?? null }))
+  const changeIncome = (next) => {
+    setIncomeText(next)
+    const won = next.man === '' ? null : Number(next.man) * 10_000
+    const r = bracketFromIncome(won, next.size)
+    if (r) useBenefitProfile.getState().setIncome(won, next.size, r.bracket)
+  }
   const ageOk = profile.age != null && profile.age > 0
 
   const speechByStep = [
@@ -116,14 +126,7 @@ export default function BenefitFinderPage() {
           </Card>
 
           <Card className="flex flex-col gap-3 p-5">
-            <span className="text-t17 font-bold text-ink">집안 형편</span>
-            <div className="flex flex-wrap gap-2">
-              {INCOME_BRACKETS.map((b) => (
-                <Choice key={b.key} on={profile.incomeBracket === b.key} onClick={() => setField('incomeBracket', b.key)} className="grow basis-26">
-                  {b.label}
-                </Choice>
-              ))}
-            </div>
+            <IncomeInput value={income} onChange={changeIncome} big />
           </Card>
 
           <Link to="/welfare" className="flex items-center justify-center gap-1 text-t15 font-bold text-brand">

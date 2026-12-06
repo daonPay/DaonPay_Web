@@ -4,8 +4,10 @@ import { useAuth } from '../../auth/auth'
 import { sentences, useScreenSpeech, useSettings } from '../../context/settings'
 import Icon from '../../components/ui/Icon'
 import Logo from '../../components/ui/Logo'
-import { Button, Choice, Field, Input, inputCls } from '../../components/ui/kit'
-import { INCOME_BRACKETS, REGIONS } from '../../api/labels'
+import { Button, Field, Input, inputCls } from '../../components/ui/kit'
+import IncomeInput from '../../components/IncomeInput'
+import { bracketFromIncome } from '../../lib/income'
+import { REGIONS } from '../../api/labels'
 import { districtsOf } from '../../api/districts'
 import { useBenefitProfile } from '../../lib/benefitProfile'
 
@@ -141,10 +143,13 @@ export function SignupPage() {
   const { notify } = useSettings()
   const { state } = useLocation()
   useScreenSpeech(
-    '회원가입 화면이에요. 이름, 이메일, 비밀번호를 차례로 적어 주세요. 비밀번호는 8자 이상이고, 한 번 더 똑같이 적어야 해요. 그 아래에서 나이, 사는 곳, 집안 형편을 골라 주세요. 받을 수 있는 지원금을 추천할 때 쓰고, 사는 곳에 재난이 나면 지원금을 바로 보내 드릴 때 써요. 다 적으면 가입하고 시작하기 버튼을 눌러 주세요.',
+    '회원가입 화면이에요. 이름, 이메일, 비밀번호를 차례로 적어 주세요. 비밀번호는 8자 이상이고, 한 번 더 똑같이 적어야 해요. 그 아래에서 나이, 사는 곳과 시·군·구를 고르고, 함께 사는 가족 수와 집 전체의 한 달 소득을 만 원 단위로 적어 주세요. 받을 수 있는 지원금을 추천할 때 쓰고, 사는 곳에 재난이 나면 지원금을 바로 보내 드릴 때 써요. 다 적으면 가입하고 시작하기 버튼을 눌러 주세요.',
   )
   const setBenefit = useBenefitProfile((s) => s.setField)
-  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', age: '', region: '', district: '', incomeBracket: '' })
+  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', age: '', region: '', district: '' })
+  const [income, setIncome] = useState({ man: '', size: null }) // 한 달 소득(만 원) · 가구원 수
+  const incomeWon = income.man === '' ? null : Number(income.man) * 10_000
+  const bracket = bracketFromIncome(incomeWon, income.size)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
@@ -162,7 +167,7 @@ export function SignupPage() {
   const sameOk = form.confirm.length > 0 && form.confirm === form.password
   const ageNum = Number(form.age)
   const ageOk = form.age !== '' && Number.isInteger(ageNum) && ageNum >= 0 && ageNum <= 130
-  const ready = form.name.trim() && emailOk && pwOk && sameOk && ageOk && form.region && form.district && form.incomeBracket
+  const ready = form.name.trim() && emailOk && pwOk && sameOk && ageOk && form.region && form.district && bracket
 
   const submit = async (e) => {
     e.preventDefault()
@@ -178,13 +183,15 @@ export function SignupPage() {
         age: ageNum,
         region: form.region,
         district: form.district, // 재난이 난 시·군·구 주민에게 지원금을 한꺼번에 보낼 때 써요
-        incomeBracket: form.incomeBracket,
+        incomeBracket: bracket.bracket, // 서버는 소득 구간을 받아요. 한 달 소득으로 앱이 정해서 보내요 (lib/income.js)
+        monthlyIncome: incomeWon, // 서버에 칸이 생기면 저장돼요 (지금은 무시돼요)
+        householdSize: income.size,
       })
       // 지원금 찾기 화면에서도 같은 조건으로 바로 보이게
       setBenefit('age', ageNum)
       setBenefit('region', form.region)
       setBenefit('district', form.district)
-      setBenefit('incomeBracket', form.incomeBracket)
+      useBenefitProfile.getState().setIncome(incomeWon, income.size, bracket.bracket)
       notify(`${form.name.trim()}님, 환영해요!`)
       finishAuth(state?.from, who)
     } catch (err) {
@@ -194,7 +201,7 @@ export function SignupPage() {
   }
 
   return (
-    <AuthShell title="회원가입" desc="이름·이메일·비밀번호와, 지원금 추천에 쓸 세 가지만 적으면 끝나요.">
+    <AuthShell title="회원가입" desc="이름·이메일·비밀번호와, 나이·사는 곳·한 달 소득만 적으면 끝나요.">
       <form className="flex flex-col gap-5" onSubmit={submit}>
         <Field label="이름">
           <Input value={form.name} onChange={set('name')} placeholder="홍길동" autoComplete="name" maxLength={50} />
@@ -213,7 +220,7 @@ export function SignupPage() {
         </Field>
         <div className="flex flex-col gap-1 border-t border-sky-100 pt-5">
           <span className="text-t17 font-bold text-ink-strong">받을 수 있는 지원금을 찾아 드려요</span>
-          <span className="text-t14 text-sub">정확한 금액이나 자세한 주소는 묻지 않아요. 사는 시·군·구에 재난이 나면 신청하지 않아도 지원금을 바로 보내 드려요.</span>
+          <span className="text-t14 text-sub">자세한 주소는 묻지 않아요. 사는 시·군·구에 재난이 나면 신청하지 않아도 알림과 지원금을 바로 보내 드려요.</span>
         </div>
         {/* 글씨를 키우면 칸이 모자라서 나이와 사는 곳이 두 줄로 나뉘어요 */}
         <div className="flex flex-wrap gap-3">
@@ -248,15 +255,8 @@ export function SignupPage() {
           </div>
         </div>
         <div className="flex flex-col gap-2">
-          <span className="text-t15 font-bold text-ink">집안 형편</span>
-          <div className="flex flex-wrap gap-2">
-            {INCOME_BRACKETS.map((b) => (
-              <Choice key={b.key} on={form.incomeBracket === b.key} onClick={() => setForm((f) => ({ ...f, incomeBracket: b.key }))} className="grow basis-26 !px-2 !text-t15">
-                {b.label}
-              </Choice>
-            ))}
-          </div>
-          <span className="text-t13 text-mute">가장 가까운 것을 골라 주세요. 추천에만 쓰고, 나중에 바꿀 수 있어요.</span>
+          <IncomeInput value={income} onChange={setIncome} />
+          <span className="text-t13 text-mute">받을 수 있는 지원금을 고를 때만 써요. 나중에 내 정보에서 바꿀 수 있어요.</span>
         </div>
         <ErrorText>{error}</ErrorText>
         <Button type="submit" className="mt-2 w-full" disabled={!ready} loading={busy}>

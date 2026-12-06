@@ -27,6 +27,8 @@ GET /api/users/me
   "region": "경상북도",
   "district": "의성군",
   "incomeBracket": "LOW",
+  "monthlyIncome": 1500000,
+  "householdSize": 1,
   "gender": null,
   "householdHead": null,
   "childrenCount": null
@@ -36,11 +38,28 @@ GET /api/users/me
 - 비밀번호는 빼 주세요.
 - 프론트는 로그인 직후 이 값을 불러 지원금 추천과 지도 기준 위치에 써요. 404가 나면 지금처럼 그냥 넘어가요.
 
+## 1-1. 한 달 소득 저장 (회원가입·내 정보 공통)
+
+회원가입에서 소득 구간을 고르는 대신 **집 전체의 한 달 소득**(만 원 단위)과 **가구원 수**를 입력받게 바꿨어요.
+
+- 앱이 2026년 기준 중위소득과 비교해 `incomeBracket`을 정해서 지금처럼 같이 보내요. 서버는 고칠 것이 없어요.
+  - 50% 이하 `LOW`
+  - 75% 이하 `LOWER_MIDDLE`
+  - 100% 이하 `MIDDLE`
+  - 150% 이하 `UPPER_MIDDLE`
+  - 그 위 `HIGH`
+- 가입 요청에 아래 두 칸이 더 와요. 지금은 서버가 무시하고, 문제는 없어요.
+  - `monthlyIncome`: Long, 원 단위
+  - `householdSize`: 1~7
+- 저장해 두면 다른 기기에서 로그인해도 정확한 소득으로 지원금을 맞춰 볼 수 있어요.
+  - `User`에 두 칸(null 가능)을 추가해 주세요.
+  - `SignupRequest`, `GET/PATCH /api/users/me`에도 넣어 주세요.
+
 ## 2. 내 정보 바꾸기
 
 ```
 PATCH /api/users/me
-{ "age": 73, "region": "경상북도", "district": "안동시", "incomeBracket": "LOWER_MIDDLE" }
+{ "age": 73, "region": "경상북도", "district": "안동시", "incomeBracket": "LOWER_MIDDLE", "monthlyIncome": 2500000, "householdSize": 2 }
 → 200 (1과 같은 모양)
 ```
 
