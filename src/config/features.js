@@ -4,5 +4,5 @@
 export const FEATURES = {
   disasters: false, // GET /disasters — 홈의 진행 중 재난 배너
   benefits: false, // /support-programs, /matches, /applications — 지원금 찾기·신청
-  notifications: false, // /notifications — 알림
+  notifications: true, // /notifications/me — 알림 (서버 main에 있어요: 위성사진 위험 분석 → 그 지역 회원에게 위험 안내)
 }

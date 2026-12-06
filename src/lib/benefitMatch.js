@@ -100,6 +100,13 @@ export function evaluate(profile = {}, c = {}) {
   }
 
   // 소득·신분·그 밖의 글 기준은 앱에서 알 수 없어요
+  // 자녀 수 (앱은 자녀가 있는지만 알아요)
+  if (c.minChildren > 0) {
+    const label = `자녀 ${c.minChildren}명 이상`
+    if (profile.hasChildren === false) fail.push(`자녀가 있는 집만 받을 수 있어요 (${label})`)
+    else if (profile.hasChildren === true && c.minChildren === 1) ok.push(`자녀 조건이 맞아요 (${label})`)
+    else missing.push(`자녀 수 (${label})`)
+  }
   if (c.incomeLimited) missing.push('버는 돈 기준')
   for (const s of c.statuses ?? []) missing.push(s)
   for (const t of c.textCriteria ?? []) missing.push(t)
@@ -170,6 +177,15 @@ export function conditionRows(profile = {}, c = {}) {
   }
   if (c.householderRequired) {
     row('householder', '집 대표', '집 대표(주민등록에 올라 있는 대표)', profile.householder === true ? '집 대표예요' : profile.householder === false ? '집 대표가 아니에요' : null, profile.householder === true ? 'ok' : 'missing')
+  }
+  if (c.minChildren > 0) {
+    row(
+      'children',
+      '자녀',
+      `자녀 ${c.minChildren}명 이상`,
+      profile.hasChildren === true ? '자녀가 있어요' : profile.hasChildren === false ? '자녀가 없어요' : null,
+      profile.hasChildren === false ? 'fail' : profile.hasChildren === true && c.minChildren === 1 ? 'ok' : 'missing',
+    )
   }
   if (c.incomeLimited) row('incomeLimited', '버는 돈', '정해진 금액보다 적게 버는 집', null, 'missing')
   for (const s of c.statuses ?? []) row(`status-${s}`, '받는 분', s, null, 'missing')

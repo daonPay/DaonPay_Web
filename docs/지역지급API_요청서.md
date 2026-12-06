@@ -7,13 +7,13 @@
 지금은 관리자가 지원금이 필요한 사람에게 **한 명씩** 지급해요 (`POST /support-funds/{userId}/grants`).
 다온페이의 핵심은 "신청하지 않아도 재난 직후 바로 받는 지원금"이에요. 그래서 아래 흐름이 필요해요.
 
-1. 위성 영상(U-Net)으로 어느 시·군·구에 산불 같은 재난이 났는지 찾아요.
+1. 재난 전·후 위성사진을 AI가 비교해(이미 있는 `POST /api/ai/damage/risk/analyze`) 어느 시·군·구가 위험한지 찾아요.
 2. 그 시·군·구에 산다고 **회원가입 때 적은 회원**을 모두 찾아요.
 3. 그 회원 모두에게 지원금을 **한꺼번에** 넣어요. 자동 지급을 꺼 두면 '지급 대기'로 두고 관리자가 승인해요.
 
 프론트 화면은 만들어 두었어요 (브랜치 `feat/auto-grant/#21`).
 - 관리자 → 자동 운영: '위성 재난 감지 → 자동 지급' 카드, 맨 위 '재난 지역 지원금 지급' 목록(지급 대기 승인)
-- 관리자 → AI 피해 분석 → 위성 산불 분석: 결과 아래 '이 지역 주민에게 지원금 보내기'
+- 관리자 → AI 피해 분석 → 위성사진 변화 감지: 결과 아래 '이 지역 주민에게 지원금 보내기'
 - 회원가입: 사는 곳 아래에 '시·군·구' 칸
 
 서버에 API가 없으면(404) 화면은 안내 문구만 보여 줘요.
@@ -54,9 +54,7 @@
   "amountPerPerson": 300000,
   "programName": "의성군 산불 피해 긴급 지원금",
   "source": "MANUAL",
-  "burnRatio": 0.267,
-  "burnedAreaHa": 10.9,
-  "sampleId": null
+  "riskLevel": "HIGH"
 }
 ```
 
@@ -71,7 +69,7 @@
   "areaGrantId": 8, "status": "PAID", "source": "MANUAL",
   "region": "경상북도", "district": "의성군", "disasterType": "WILDFIRE",
   "amountPerPerson": 300000, "targetCount": 412, "paidCount": 412, "totalAmount": 123600000,
-  "burnRatio": 0.267, "burnedAreaHa": 10.9,
+  "riskLevel": "HIGH",
   "detectedAt": null, "createdAt": "2026-12-03T09:10:00Z"
 }
 ```
@@ -104,20 +102,20 @@
   "regions": ["경상북도", "대구광역시"],
   "autoApply": false,
   "amountPerPerson": 300000,
-  "minBurnRatio": 0.1,
+  "minRiskLevel": "HIGH",
   "lastRunAt": "2026-12-03T06:00:00Z", "lastResult": { "added": 1 }, "lastError": null,
   "totalManaged": 1284
 }
 ```
 
 - `regions`: 위성으로 살펴볼 시·도
-- `amountPerPerson`, `minBurnRatio`: `PATCH /admin/automation/SATELLITE`로 바꿀 수 있게 해 주세요
+- `amountPerPerson`, `minRiskLevel`(`HIGH` 또는 `MEDIUM`): `PATCH /admin/automation/SATELLITE`로 바꿀 수 있게 해 주세요
 - `totalManaged`: 이 작업으로 지원금을 받은 회원 수 (화면에 '지원금 받은 회원 N명'으로 보여요)
 - `lastResult.added`: 이번 실행으로 만든 지역 지급 건수
 
 실행할 때 (`POST /admin/automation/SATELLITE/run` 또는 스케줄):
-1. 고른 시·도의 시·군·구마다 최신 Sentinel-2 영상으로 FastAPI U-Net 분석을 불러요 (`/ai/satellite/burn/analyze`, 위성분석API_요청서.md 참고).
-2. 불탄 비율이 `minBurnRatio` 이상이면 `source: SATELLITE`, `detectedAt`을 채워 지역 지급을 만들어요.
+1. 지금 있는 시연용 자동 위성 감지(`DemoSatelliteAutoAnalysisScheduler`)처럼 전·후 위성사진을 `DisasterAiService.analyzeRisk`로 비교해요.
+2. `risk_level`이 `minRiskLevel` 이상이면 위험 안내 알림과 함께 `source: SATELLITE`, `detectedAt`을 채워 지역 지급을 만들어요.
 3. 같은 시·군·구에 최근 7일 안에 만든 지역 지급이 있으면 또 만들지 않아요.
 
-본선 시연은 실제 위성 영상 대신 준비된 샘플 영상(`/ai/satellite/samples`)으로 돌려도 괜찮아요.
+본선 시연은 지금처럼 서버에 넣어 둔 전·후 샘플 사진(`demo-satellite/before.ppm`, `after.ppm`)으로 돌려도 괜찮아요.

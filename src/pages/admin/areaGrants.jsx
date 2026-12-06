@@ -26,6 +26,7 @@ const STATUS = {
   REJECTED: { label: '반려', tone: 'gray' },
 }
 const SOURCE = { SATELLITE: '위성 자동 감지', MANUAL: '관리자 직접' }
+const RISK_LABEL = { HIGH: '높음', MEDIUM: '보통', LOW: '낮음' }
 
 // 시·도 + 시·군·구 고르기 (두 칸)
 export function DistrictPicker({ value, onChange, disabled }) {
@@ -65,7 +66,7 @@ export function DistrictPicker({ value, onChange, disabled }) {
 }
 
 // AI 위성 분석 결과 아래: "이 지역 주민에게 지원금 보내기"
-export function AreaGrantComposer({ initial, burnRatio, burnedAreaHa, sampleId, disaster = 'WILDFIRE' }) {
+export function AreaGrantComposer({ initial, riskLevel, burnRatio, burnedAreaHa, sampleId, disaster = 'WILDFIRE' }) {
   const { notify } = useSettings()
   const queryClient = useQueryClient()
   const [area, setArea] = useState(() => ({
@@ -93,6 +94,7 @@ export function AreaGrantComposer({ initial, burnRatio, burnedAreaHa, sampleId, 
         amountPerPerson: per,
         programName: `${area.district} ${disasterType(disaster).label} 피해 긴급 지원금`,
         source: 'MANUAL',
+        riskLevel: riskLevel ?? null,
         burnRatio: burnRatio ?? null,
         burnedAreaHa: burnedAreaHa ?? null,
         sampleId: sampleId ?? null,
@@ -215,6 +217,7 @@ export function AreaGrantList() {
                 </div>
                 <p className="text-t15 text-ink">
                   {(g.targetCount ?? 0).toLocaleString('ko-KR')}명 × {won(g.amountPerPerson)} = <b>{won(g.totalAmount ?? (g.targetCount ?? 0) * (g.amountPerPerson ?? 0))}</b>
+                  {g.riskLevel && <span className="text-sub"> · 위성 위험도 {RISK_LABEL[g.riskLevel] ?? g.riskLevel}</span>}
                   {g.burnRatio != null && <span className="text-sub"> · 위성으로 본 불탄 비율 {pct(g.burnRatio)}</span>}
                   {g.burnedAreaHa != null && <span className="text-sub"> · 약 {Math.round(g.burnedAreaHa * 10) / 10}ha</span>}
                 </p>

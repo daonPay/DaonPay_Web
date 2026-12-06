@@ -114,18 +114,20 @@ export const areaGrantApi = {
 }
 
 // AI 분석 (Spring이 내부 FastAPI 모델로 넘겨요. 프론트는 Spring만 불러요)
-//   피해 등급 판별(XGBoost): 서버 main에 있어요 → POST /ai/damage/analyze (JSON) · /ai/damage/risk/analyze (사진 포함, multipart)
-//   위성 산불 분석(U-Net): FastAPI에만 있어요. Spring 프록시 요청 중 (요청서: docs/위성분석API_요청서.md)
+//   피해 등급 판별(XGBoost): POST /ai/damage/analyze (JSON)
+//   위성사진 변화 감지: POST /ai/damage/risk/analyze (multipart, 신고 항목 + photos 정확히 2장: 재난 전, 재난 후)
+//     → { risk_level: HIGH|MEDIUM|LOW, notification_recommended, message, notifications_created, ... }
+//     위험하면 서버가 그 시·도 회원에게 위험 안내 알림을 만들어요.
 export const aiApi = {
   damage: (body) => http.post('/ai/damage/analyze', body),
-  damageWithPhotos: (body, photos) => {
+  satellite: (body, before, after) => {
     const form = new FormData()
-    Object.entries(body).forEach(([k, v]) => v !== null && v !== undefined && v !== '' && form.append(k, String(v)))
-    for (const f of photos) form.append('photos', f)
+    const fields = { floodHeightCm: 0, estimatedDamageAmount: 0, homeUninhabitable: false, urgentEvacuation: false, incomeEligible: false, duplicateSupport: false, ...body }
+    Object.entries(fields).forEach(([k, v]) => v !== null && v !== undefined && v !== '' && form.append(k, String(v)))
+    form.append('photos', before)
+    form.append('photos', after)
     return http.post('/ai/damage/risk/analyze', form)
   },
-  burnSamples: () => http.get('/ai/satellite/samples'), // → [{ sampleId, name, region, district, date }]
-  burn: (body) => http.post('/ai/satellite/burn/analyze', body), // { sampleId } 또는 { region, district, date }
 }
 
 export const terminalApi = {
@@ -163,23 +165,34 @@ export const disasterApi = {
 }
 
 // 받을 수 있는 지원금 — 서버 지원사업 API (/api/support-programs)
-// 서버 응답 { id, name, region('ALL'=전국), minAge, maxAge, maxIncomeBracket, description }을 화면에서 쓰는 모양으로 바꿔요.
+// 서버 응답 { id, name, region('ALL'=전국), minAge, maxAge, maxIncomeBracket, description, eligibleTarget, applicationConditions, contact,
+//   genderRequirement(ANY|FEMALE|MALE), householdHeadRequired, minChildren }을 화면에서 쓰는 모양으로 바꿔요.
 // 서버에 나중에 생길 항목(target, content, applyMethod, documents, contact, onlineUrl, deadline, agency, supportType)은 그대로 넘겨요.
 const NO_LIMIT_AGE = 120
+// 서버 지원사업 글(applicationConditions) 끝의 '공식 안내: https://…' 주소는 따로 꺼내 '신청하러 가기' 버튼에 써요
+const URL_RE = /https?:\/\/[^\s)]+/
 export function toBenefit(p) {
   if (!p) return p
+  const guideUrl = p.applicationConditions?.match(URL_RE)?.[0]
+  const criteriaText = p.applicationConditions?.replace(/\s*(공식 안내:\s*)?https?:\/\/[^\s)]+/g, '').trim()
   return {
     ...p,
     serviceId: String(p.id),
     serviceName: p.name,
     summary: p.summary ?? p.description,
     purpose: p.description,
+    target: p.target ?? p.eligibleTarget, // 누가 받나요
+    criteria: p.criteria ?? criteriaText, // 뽑는 기준 (서버 글, 주소는 빼고)
+    onlineUrl: p.onlineUrl ?? guideUrl,
     agency: p.agency ?? (p.region === 'ALL' ? '전국' : p.region),
     conditions: {
       ageMin: p.minAge > 0 ? p.minAge : null,
       ageMax: p.maxAge > 0 && p.maxAge < NO_LIMIT_AGE ? p.maxAge : null,
       maxIncome: p.maxIncomeBracket && p.maxIncomeBracket !== 'HIGH' ? p.maxIncomeBracket : null,
       region: p.region,
+      genders: p.genderRequirement === 'FEMALE' || p.genderRequirement === 'MALE' ? [p.genderRequirement] : undefined,
+      householderRequired: p.householdHeadRequired || undefined,
+      minChildren: p.minChildren > 0 ? p.minChildren : undefined,
       ...(p.conditions ?? {}),
     },
   }
@@ -210,8 +223,26 @@ export const applicationApi = {
   cancel: (id) => http.patch(`/applications/${id}/cancel`),
 }
 
+// 알림 (서버 main: 위성사진 위험 분석 결과로 그 지역 회원에게 만들어지는 위험 안내)
+// 서버 응답은 배열 [{ id, riskLevel(HIGH|MEDIUM|LOW), region, district, title, message, read, createdAt }] (최신순)
+// 화면은 { content, totalElements } 모양으로 써서 여기서 바꿔요. 페이지·안 읽은 것만 거르기도 여기서 해요.
+const toNotification = (n) => ({
+  ...n,
+  notificationId: n.notificationId ?? n.id,
+  isRead: n.isRead ?? n.read ?? false,
+  content: n.content ?? n.message,
+})
 export const notificationApi = {
-  mine: (query) => http.get('/notifications/me', { query }),
+  mine: async ({ isRead, page = 0, size = 20 } = {}) => {
+    const r = await http.get('/notifications/me')
+    const all = (Array.isArray(r) ? r : (r?.content ?? [])).map(toNotification)
+    const list = isRead === undefined ? all : all.filter((n) => n.isRead === isRead)
+    return { content: list.slice(page * size, page * size + size), totalElements: list.length, totalPages: Math.max(1, Math.ceil(list.length / size)) }
+  },
   read: (id) => http.patch(`/notifications/${id}/read`),
-  readAll: () => http.patch('/notifications/read-all'),
+  // 서버에 '모두 읽음'이 없어서 안 읽은 알림을 하나씩 읽음 처리해요
+  readAll: async () => {
+    const { content } = await notificationApi.mine({ isRead: false, size: 500 })
+    await Promise.all(content.map((n) => notificationApi.read(n.notificationId)))
+  },
 }

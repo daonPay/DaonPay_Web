@@ -376,7 +376,7 @@ export function BenefitInfoPage() {
                   rel="noreferrer"
                   className="flex h-14 items-center justify-center gap-2 rounded-[16px] bg-brand text-t17 font-bold text-white"
                 >
-                  <Icon name="external" size={22} /> 정부24에서 자세히 보고 신청하기
+                  <Icon name="external" size={22} /> 공식 안내 보고 신청하기
                 </a>
               )}
               {phone && (
@@ -400,7 +400,7 @@ const STATUS = {
 
 // 받는 조건 표: 한 조건씩 카드 한 줄 (좁은 화면·큰 글씨에서도 안 깨지게 표 대신 줄 단위로)
 function ConditionTable({ rows }) {
-  const missing = rows.some((r) => r.status === 'missing' && ['age', 'region', 'income', 'gender', 'household', 'householder'].includes(r.key))
+  const missing = rows.some((r) => r.status === 'missing' && ['age', 'region', 'income', 'gender', 'household', 'householder', 'children'].includes(r.key))
   return (
     <Card className="flex flex-col gap-1 p-5">
       <div className="flex items-center justify-between gap-2">

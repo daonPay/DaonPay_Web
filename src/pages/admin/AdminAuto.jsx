@@ -35,8 +35,8 @@ const JOBS = {
     title: '위성 재난 감지 → 자동 지급',
     icon: 'fire',
     tone: 'danger',
-    source: 'Sentinel-2 위성 영상 + U-Net 산불 분석 모델',
-    what: '고른 지역을 위성으로 살펴 불탄 땅이 기준보다 넓으면, 그 시·군·구에 산다고 가입한 회원 모두에게 지원금을 보내요. 한 명씩 넣지 않아도 되고, 주민이 신청하지 않아도 돼요.',
+    source: '재난 전·후 위성사진 + AI 변화 감지 모델',
+    what: '고른 지역의 재난 전·후 위성사진을 AI가 비교해 위험도가 기준 이상이면, 그 시·군·구에 산다고 가입한 회원 모두에게 지원금을 보내요. 한 명씩 넣지 않아도 되고, 주민이 신청하지 않아도 돼요.',
     schedule: '하루 한 번 (새 위성 영상이 오면)',
     regions: true,
     autoApply: { label: '자동 지급', desc: '끄면 ‘지급 대기’에 올려 두고, 관리자가 아래에서 승인하면 보내요.', on: '자동 지급을 켰어요. 재난 지역이 감지되면 바로 보내요.', off: '자동 지급을 껐어요. 지급 대기에서 승인해 주세요.' },
@@ -264,11 +264,15 @@ function JobCard({ jobKey, meta, job, loading, disabled, notify, onChanged }) {
   )
 }
 
-// 위성 자동 지급 기준: 한 사람에게 보낼 금액, 불탄 비율이 몇 % 넘으면 보낼지
+// 위성 자동 지급 기준: 한 사람에게 보낼 금액, 위험도가 어느 단계부터 보낼지
+const LEVELS = [
+  ['HIGH', '높음만'],
+  ['MEDIUM', '보통 이상'],
+]
 function GrantSettings({ job, disabled, onSave }) {
   const [amount, setAmount] = useState(String(job?.amountPerPerson ?? 300000))
-  const [ratio, setRatio] = useState(String(Math.round((job?.minBurnRatio ?? 0.1) * 100)))
-  const changed = Number(amount) !== (job?.amountPerPerson ?? 300000) || Number(ratio) !== Math.round((job?.minBurnRatio ?? 0.1) * 100)
+  const [level, setLevel] = useState(job?.minRiskLevel ?? 'HIGH')
+  const changed = Number(amount) !== (job?.amountPerPerson ?? 300000) || level !== (job?.minRiskLevel ?? 'HIGH')
   return (
     <div className="flex flex-col gap-3 rounded-[14px] bg-white p-3 ring-1 ring-sky-100">
       <span className="text-t15 font-bold text-ink">지급 기준</span>
@@ -277,19 +281,25 @@ function GrantSettings({ job, disabled, onSave }) {
           <span className="text-t13 text-sub">한 사람에게 (원)</span>
           <Input type="number" inputMode="numeric" min={0} step={10000} value={amount} disabled={disabled} onChange={(e) => setAmount(e.target.value)} />
         </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-t13 text-sub">불탄 비율이 이만큼 넘으면 (%)</span>
-          <Input type="number" inputMode="numeric" min={1} max={100} value={ratio} disabled={disabled} onChange={(e) => setRatio(e.target.value)} />
-        </label>
+        <div className="flex flex-col gap-1">
+          <span className="text-t13 text-sub">위성 위험도가</span>
+          <div className="flex gap-2">
+            {LEVELS.map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                disabled={disabled}
+                onClick={() => setLevel(k)}
+                className={`h-12 flex-1 rounded-[12px] text-t15 font-bold ${level === k ? 'bg-brand text-white' : 'bg-sky-50 text-sub'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
       {changed && (
-        <Button
-          size="md"
-          variant="soft"
-          icon="check"
-          disabled={disabled || !(Number(amount) > 0) || !(Number(ratio) > 0 && Number(ratio) <= 100)}
-          onClick={() => onSave({ amountPerPerson: Number(amount), minBurnRatio: Number(ratio) / 100 })}
-        >
+        <Button size="md" variant="soft" icon="check" disabled={disabled || !(Number(amount) > 0)} onClick={() => onSave({ amountPerPerson: Number(amount), minRiskLevel: level })}>
           기준 저장
         </Button>
       )}
