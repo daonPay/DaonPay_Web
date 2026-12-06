@@ -7,6 +7,9 @@ import NotFoundPage from './pages/NotFoundPage'
 import { ApplicationDetailPage, ApplicationsPage } from './pages/benefits/ApplicationsPage'
 import BenefitsPage from './pages/benefits/BenefitsPage'
 import FindPage from './pages/benefits/FindPage'
+import AppliedPage from './pages/benefits/AppliedPage'
+import BenefitApplyPage from './pages/benefits/BenefitApplyPage'
+import BenefitFinderPage from './pages/benefits/BenefitFinderPage'
 import AdminFunds from './pages/admin/AdminFunds'
 import AdminHome from './pages/admin/AdminHome'
 import AdminImport from './pages/admin/AdminImport'
@@ -66,7 +69,11 @@ export default function App() {
             <Route path="my/fund" element={<FundHistoryPage />} />
             {/* 지원금: 받을 수 있는 · 받은 · 전체 목록 + 지원금별 받는 조건 */}
             <Route path="benefits" element={<BenefitsPage />} />
+            {/* 지원금 찾아보기(질문 → 찾은 지원금) · 내 신청 내역 · 지원금별 신청하기 */}
+            <Route path="benefits/find" element={<BenefitFinderPage />} />
+            <Route path="benefits/applied" element={<AppliedPage />} />
             <Route path="benefits/:id" element={<BenefitInfoPage />} />
+            <Route path="benefits/:id/apply" element={<BenefitApplyPage />} />
             {/* 내 조건 넣고 찾기 (나이·사는 곳·소득 + 성별·세대주·자녀) */}
             <Route path="welfare" element={<BenefitFindPage />} />
             <Route path="welfare/:id" element={<BenefitInfoPage />} />

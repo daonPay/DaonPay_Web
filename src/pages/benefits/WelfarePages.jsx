@@ -11,8 +11,8 @@ import { useMyGrants } from '../../lib/myGrants'
 import { useShallow } from 'zustand/react/shallow'
 import { pickProfile, profileQuery, useBenefitProfile } from '../../lib/benefitProfile'
 import Icon from '../../components/ui/Icon'
-import { Button, Card, Choice, Empty, IconBox, Pill, Screen, Sheet, Skeleton, inputCls } from '../../components/ui/kit'
-import { APPLY_METHODS, appliedOf, documentsOf, useApplied } from '../../lib/benefitApply'
+import { Button, Card, Choice, Empty, IconBox, Pill, Screen, Skeleton, inputCls } from '../../components/ui/kit'
+import { APPLY_METHODS, APPLY_STATUS, appliedOf, useApplied } from '../../lib/benefitApply'
 
 // 받을 수 있는 지원금 찾기
 // ① 나이만 넣어도 바로 목록 (나이 기준)  ② '조건 더 넣기'로 성별·세대주·자녀·혼자 사는지까지 → 더 정확하게
@@ -298,10 +298,9 @@ export function BenefitInfoPage() {
   const rows = it ? conditionRows(profile, it.conditions) : []
   const mine = useMyGrants()
   const received = it ? findReceived(mine.data?.grants, it) : null
-  const { user, requireAuth } = useAuth()
+  const { user } = useAuth()
   const items = useApplied((s) => s.items)
   const applied = it ? appliedOf(items, user?.userId, it.serviceId) : null
-  const [applyOpen, setApplyOpen] = useState(false)
 
   // 받는 조건은 아래 '받는 조건' 표로 보여 줘요. 서버가 대상 설명 글(target)을 주면 그것도 함께 보여 줘요.
   const who = it?.target ?? ''
@@ -337,12 +336,12 @@ export function BenefitInfoPage() {
       ? sentences(
           `${it.serviceName} 지원금이에요.`,
           received && '이미 받은 지원금이에요.',
-          !received && applied && `${date(applied.appliedAt)}에 신청했어요. 결과를 기다리는 중이에요.`,
+          !received && applied && (applied.status === 'READY' ? '신청서를 만들어 두었어요. 아직 내지 않았어요.' : `${date(applied.appliedAt)}에 신청했어요. 결과를 기다리는 중이에요.`),
           j && `${MATCH[j.result].label}이에요.`,
           rows.length > 0 && `받는 조건은 ${rows.length}가지예요.`,
           it.summary,
           '전체 읽어 주기 버튼을 누르면 자세한 내용을 읽어 드려요.',
-          !received && !applied && '맨 아래 신청하기 버튼을 누르면 신청하는 방법을 차례대로 알려 드려요.',
+          !received && !applied && '맨 아래 신청하기 버튼을 누르면 신청하는 방법을 한 단계씩 알려 드리고 신청서도 만들어 드려요.',
         )
       : null,
   )
@@ -383,9 +382,14 @@ export function BenefitInfoPage() {
 
             <div className="flex flex-col gap-2">
               {!received && (
-                <Button icon="file" onClick={() => requireAuth(() => setApplyOpen(true), '지원금을 신청하려면 로그인이 필요해요.')}>
-                  {applied ? '신청 방법 다시 보기' : '신청하기'}
+                <Button icon="file" to={`/benefits/${encodeURIComponent(it.serviceId)}/apply${applied ? '?view=1' : ''}`}>
+                  {applied ? (applied.status === 'READY' ? '신청서 보기 · 마저 신청하기' : '내 신청서 보기') : '신청하기'}
                 </Button>
+              )}
+              {applyUrl && (
+                <a href={applyUrl} target="_blank" rel="noreferrer" className="flex h-14 items-center justify-center gap-2 rounded-[16px] bg-sky-50 text-t17 font-bold text-brand">
+                  <Icon name="external" size={22} /> 공식 안내 보기
+                </a>
               )}
               {phone && (
                 <a href={`tel:${phone}`} className="flex h-14 items-center justify-center gap-2 rounded-[16px] bg-sky-50 text-t17 font-bold text-brand">
@@ -393,7 +397,6 @@ export function BenefitInfoPage() {
                 </a>
               )}
             </div>
-            {applyOpen && <ApplySheet it={it} j={j} rows={rows} applyUrl={applyUrl} phone={phone} applied={applied} onClose={() => setApplyOpen(false)} />}
           </>
         )
       )}
@@ -408,7 +411,7 @@ const STATUS = {
 }
 
 // 받는 조건 표: 한 조건씩 카드 한 줄 (좁은 화면·큰 글씨에서도 안 깨지게 표 대신 줄 단위로)
-function ConditionTable({ rows }) {
+export function ConditionTable({ rows }) {
   const missing = rows.some((r) => r.status === 'missing' && ['age', 'region', 'income', 'gender', 'household', 'householder', 'children'].includes(r.key))
   return (
     <Card className="flex flex-col gap-1 p-5">
@@ -454,148 +457,21 @@ function ConditionTable({ rows }) {
 
 // 이미 신청한 지원금
 function AppliedBanner({ a }) {
+  const ready = a.status === 'READY'
   return (
-    <div className="flex items-center gap-3 rounded-[20px] bg-ok-soft px-5 py-4">
-      <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-white text-ok">
-        <Icon name="check" size={24} />
+    <Link to="/benefits/applied" className={`flex items-center gap-3 rounded-[20px] px-5 py-4 ${ready ? 'bg-warn-soft' : 'bg-ok-soft'}`}>
+      <span className={`grid size-11 shrink-0 place-items-center rounded-[14px] bg-white ${ready ? 'text-warn' : 'text-ok'}`}>
+        <Icon name={ready ? 'file' : 'check'} size={24} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-t17 font-bold text-ok">신청했어요</span>
+        <span className={`text-t17 font-bold ${ready ? 'text-warn' : 'text-ok'}`}>{APPLY_STATUS[a.status].label}</span>
         <span className="text-t14 text-ink">
-          {date(a.appliedAt)} · {APPLY_METHODS[a.method]?.label}으로 신청 · 결과를 기다리는 중이에요
+          {date(a.appliedAt)}
+          {a.method ? ` · ${APPLY_METHODS[a.method]?.label}` : ''} · {APPLY_STATUS[a.status].desc}
         </span>
       </span>
-    </div>
-  )
-}
-
-// 신청 도우미: ① 받는 조건 ② 준비할 것 ③ 신청하는 방법 고르기 ④ 신청했어요
-// 지원금 신청은 지원금을 주는 곳(정부·지자체)에서 받아요. 앱은 그 길을 차례대로 알려 주고, 신청한 걸 기억해요.
-function ApplySheet({ it, j, rows, applyUrl, phone, applied, onClose }) {
-  const { speak, notify } = useSettings()
-  const { user } = useAuth()
-  const add = useApplied((s) => s.add)
-  const remove = useApplied((s) => s.remove)
-  const [method, setMethod] = useState(applied?.method ?? (applyUrl ? 'ONLINE' : phone ? 'PHONE' : 'VISIT'))
-  const docs = documentsOf(it)
-  const count = (k) => rows.filter((r) => r.status === k).length
-  const place = it.receptionAgency || '사는 곳의 행정복지센터(주민센터)'
-  const ways = [
-    applyUrl && { key: 'ONLINE', title: '온라인으로', desc: '공식 안내 화면에서 신청해요.' },
-    phone && { key: 'PHONE', title: `전화로 (${phone})`, desc: '전화로 묻고 신청 방법을 안내받아요.' },
-    { key: 'VISIT', title: '직접 가서', desc: `${place}에 가서 신청해요.` },
-  ].filter(Boolean)
-
-  const guide = sentences(
-    `${it.serviceName} 신청 방법이에요.`,
-    `받는 조건 중 ${count('ok')}가지가 맞고, ${count('missing')}가지는 확인이 필요해요.`,
-    `준비할 것은 ${docs.join(', ')}이에요.`,
-    method === 'VISIT' && `${place}에 가서 ${it.serviceName} 신청하러 왔어요라고 말씀하세요.`,
-  )
-
-  const done = () => {
-    add(user?.userId, it, method)
-    notify('신청한 지원금에 넣어 두었어요. 결과가 나오면 알려 드려요.')
-    onClose()
-  }
-
-  return (
-    <Sheet title="지원금 신청하기" onClose={onClose}>
-      <div className="flex flex-col gap-5">
-        <p className="text-t17 leading-snug font-bold text-ink-strong">{it.serviceName}</p>
-        <Button variant="sky" size="md" icon="volume" onClick={() => speak(guide)} data-no-speak className="self-start">
-          신청 방법 읽어 주기
-        </Button>
-
-        <Step n={1} title="받는 조건 확인">
-          <p className="text-t15 text-ink">
-            맞아요 <b className="text-ok">{count('ok')}</b> · 확인 필요 <b className="text-warn">{count('missing')}</b>
-            {count('fail') > 0 && (
-              <>
-                {' '}
-                · 안 맞아요 <b className="text-danger">{count('fail')}</b>
-              </>
-            )}
-          </p>
-          {j?.result === 'NOT_ELIGIBLE' && <p className="text-t14 text-danger">맞지 않는 조건이 있어요. 신청 전에 주는 곳에 꼭 물어보세요.</p>}
-        </Step>
-
-        <Step n={2} title="준비할 것">
-          <ul className="flex flex-col gap-1.5">
-            {docs.map((d) => (
-              <li key={d} className="flex gap-2 text-t15 text-ink">
-                <Icon name="check" size={18} className="mt-0.5 shrink-0 text-brand" />
-                {d}
-              </li>
-            ))}
-          </ul>
-        </Step>
-
-        <Step n={3} title="어떻게 신청할까요?">
-          <div className="flex flex-col gap-2" role="radiogroup" aria-label="신청 방법">
-            {ways.map((w) => (
-              <button
-                key={w.key}
-                type="button"
-                role="radio"
-                aria-checked={method === w.key}
-                onClick={() => setMethod(w.key)}
-                className={`flex items-center gap-3 rounded-[16px] px-4 py-3.5 text-left ring-1 ${method === w.key ? 'bg-sky-50 ring-2 ring-brand' : 'bg-white ring-sky-100'}`}
-              >
-                <Icon name={APPLY_METHODS[w.key].icon} size={22} className="shrink-0 text-brand" />
-                <span className="flex flex-col">
-                  <span className="text-t16 font-bold text-ink-strong">{w.title}</span>
-                  <span className="text-t14 text-sub">{w.desc}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-          {method === 'ONLINE' && applyUrl && (
-            <a href={applyUrl} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center gap-2 rounded-[14px] bg-white text-t16 font-bold text-brand ring-1 ring-sky-100">
-              <Icon name="external" size={20} /> 공식 안내 열기
-            </a>
-          )}
-          {method === 'PHONE' && phone && (
-            <a href={`tel:${phone}`} className="flex h-12 items-center justify-center gap-2 rounded-[14px] bg-white text-t16 font-bold text-brand ring-1 ring-sky-100">
-              <Icon name="phone" size={20} /> {phone} 전화 걸기
-            </a>
-          )}
-          {method === 'VISIT' && (
-            <p className="rounded-[14px] bg-white px-4 py-3 text-t15 leading-relaxed text-ink ring-1 ring-sky-100">
-              창구에서 <b>“{it.serviceName} 신청하러 왔어요”</b>라고 말씀하시고, 2번의 준비물을 보여 주세요.
-            </p>
-          )}
-        </Step>
-
-        <Step n={4} title="신청을 마쳤나요?">
-          <Button icon="check" onClick={done}>
-            {applied ? '신청 방법 바꿔서 기억하기' : '네, 신청했어요'}
-          </Button>
-          {applied && (
-            <button
-              type="button"
-              onClick={() => (remove(user?.userId, it.serviceId), notify('신청 기록을 지웠어요.'), onClose())}
-              className="self-center text-t14 font-bold text-sub underline underline-offset-2"
-            >
-              신청 기록 지우기
-            </button>
-          )}
-          <p className="text-t13 leading-relaxed text-mute">앱은 신청한 날과 방법만 기억해요. 받을지 말지는 지원금을 주는 곳에서 정하고, 지원금이 들어오면 알림으로 알려 드려요.</p>
-        </Step>
-      </div>
-    </Sheet>
-  )
-}
-
-function Step({ n, title, children }) {
-  return (
-    <section className="flex flex-col gap-2.5">
-      <h3 className="flex items-center gap-2 text-t17 font-bold text-ink-strong">
-        <span className="grid size-7 place-items-center rounded-full bg-brand text-t14 text-white">{n}</span>
-        {title}
-      </h3>
-      <div className="flex flex-col gap-2 pl-9">{children}</div>
-    </section>
+      <Icon name="chevronRight" size={22} className="text-sky-400" />
+    </Link>
   )
 }
 

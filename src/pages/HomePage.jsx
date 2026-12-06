@@ -46,7 +46,7 @@ function StandardHome() {
             fund.data?.noWallet && '아직 받은 지원금이 없어요.',
             fund.data && '지원금 칸을 누르면 어떤 지원금인지와 쓴 내역을 자세히 볼 수 있어요.',
             '그 아래에 QR 결제 버튼과 사용처 보기 버튼이 있어요.',
-            '사용처, 약국, 대피소 바로가기와 말로 찾기, 지원금 목록 보기 버튼도 있어요.',
+            '사용처, 약국, 대피소 바로가기와 말로 찾기, 지원금 목록 보기, 더 받을 지원금 찾기, 내 신청 내역 버튼도 있어요.',
             places.data?.content?.length > 0 && `지금 쓸 수 있는 곳은 ${listOut(places.data.content.map((p) => p.name))}이에요.`,
           ),
   )
@@ -170,6 +170,17 @@ function StandardHome() {
         </span>
         <Icon name="chevronRight" size={24} />
       </Link>
+      {/* 더 받을 수 있는 지원금 찾아보기 · 내 신청 내역 */}
+      <div className="-mt-3 grid grid-cols-2 gap-2">
+        <Link to="/benefits/find" className="flex min-h-16 items-center gap-2 rounded-[20px] bg-white px-4 py-3 text-t16 font-bold text-ink ring-1 ring-sky-100 hover:bg-sky-50">
+          <Icon name="gift" size={24} className="shrink-0 text-brand" />
+          <span className="leading-snug">더 받을 지원금 찾기</span>
+        </Link>
+        <Link to="/benefits/applied" className="flex min-h-16 items-center gap-2 rounded-[20px] bg-white px-4 py-3 text-t16 font-bold text-ink ring-1 ring-sky-100 hover:bg-sky-50">
+          <Icon name="file" size={24} className="shrink-0 text-brand" />
+          <span className="leading-snug">내 신청 내역</span>
+        </Link>
+      </div>
 
       {/* 지금 쓸 수 있는 곳 */}
       {isLoggedIn && (

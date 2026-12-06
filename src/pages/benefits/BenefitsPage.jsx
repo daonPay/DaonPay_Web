@@ -8,7 +8,7 @@ import { date, incomeLabel, shortRegion, won } from '../../api/labels'
 import { useAuth } from '../../auth/auth'
 import { sentences, useScreenSpeech } from '../../context/settings'
 import { MATCH, findReceived, judge } from '../../lib/benefitMatch'
-import { APPLY_METHODS, myApplied, useApplied } from '../../lib/benefitApply'
+import { APPLY_METHODS, APPLY_STATUS, myApplied, useApplied } from '../../lib/benefitApply'
 import { TOPICS, matchBenefit } from '../../lib/benefitSearch'
 import { pickProfile, profileQuery, useBenefitProfile } from '../../lib/benefitProfile'
 import { useMyGrants } from '../../lib/myGrants'
@@ -77,6 +77,16 @@ export default function BenefitsPage() {
   return (
     <Screen title="지원금" back>
       {isLoggedIn && <Summary state={mine} />}
+
+      {/* 찾아보기 · 신청 내역 바로가기 */}
+      <div className="grid grid-cols-2 gap-2">
+        <Link to="/benefits/find" className="flex min-h-14 items-center justify-center gap-2 rounded-[16px] bg-white px-3 text-t16 font-bold text-brand ring-1 ring-sky-100 hover:bg-sky-50">
+          <Icon name="search" size={20} /> 지원금 찾아보기
+        </Link>
+        <Link to="/benefits/applied" className="flex min-h-14 items-center justify-center gap-2 rounded-[16px] bg-white px-3 text-t16 font-bold text-brand ring-1 ring-sky-100 hover:bg-sky-50">
+          <Icon name="file" size={20} /> 내 신청 내역{applied.length ? ` ${applied.length}` : ''}
+        </Link>
+      </div>
 
       <div className="grid grid-cols-3 gap-1 rounded-[18px] bg-white p-1 ring-1 ring-sky-100" role="tablist" aria-label="지원금 나눠 보기">
         {TABS.map((t) => (
@@ -318,16 +328,22 @@ function BenefitSearch({ value, onChange }) {
 function AppliedList({ applied }) {
   return (
     <section className="flex flex-col gap-2.5">
-      <h2 className="px-1 text-t18 font-bold text-ink-strong">신청한 지원금 {applied.length}개</h2>
+      <div className="flex items-center justify-between gap-2 px-1">
+        <h2 className="text-t18 font-bold text-ink-strong">신청한 지원금 {applied.length}개</h2>
+        <Link to="/benefits/applied" className="text-t15 font-bold text-brand">
+          전체 보기
+        </Link>
+      </div>
       {applied.map((a) => (
-        <Link key={a.serviceId} to={`/benefits/${encodeURIComponent(a.serviceId)}`} className="flex items-center gap-3 rounded-[20px] bg-white px-4 py-4 ring-1 ring-sky-100 hover:bg-sky-50/40">
+        <Link key={a.serviceId} to={`/benefits/${encodeURIComponent(a.serviceId)}/apply?view=1`} className="flex items-center gap-3 rounded-[20px] bg-white px-4 py-4 ring-1 ring-sky-100 hover:bg-sky-50/40">
           <span className="grid size-11 shrink-0 place-items-center rounded-full bg-sky-50 text-brand">
             <Icon name={APPLY_METHODS[a.method]?.icon ?? 'file'} size={22} />
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="truncate text-t17 font-bold text-ink-strong">{a.name}</span>
             <span className="text-t14 text-sub">
-              {date(a.appliedAt)} · {APPLY_METHODS[a.method]?.label ?? ''}으로 신청 · 결과 기다리는 중
+              {APPLY_STATUS[a.status]?.label} · {date(a.appliedAt)}
+              {a.method ? ` · ${APPLY_METHODS[a.method]?.label}` : ''}
             </span>
           </span>
           <Icon name="chevronRight" size={18} className="shrink-0 text-sky-400" />
