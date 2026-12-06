@@ -58,10 +58,23 @@ export function useScreenSpeech(text) {
   }, [ready])
   useEffect(() => {
     if (!voiceGuide || !ready) return undefined
-    const t = setTimeout(() => speak(ready, { screen: true }), 500)
+    // 내용이 다 불러와질 때까지 잠깐 기다렸다가 한 번만 읽어요
+    const t = setTimeout(() => {
+      const path = window.location.pathname
+      const key = gist(ready)
+      // 같은 화면에서 숫자만 바뀌었거나(잔액·개수 새로 받음) 뒤에 내용이 붙은 정도면 다시 읽지 않아요
+      //  → 읽다가 처음부터 다시 읽거나 중간에 다른 말로 바뀌는 문제를 막아요. 단계가 바뀌면 첫 문장이 달라져서 읽어요.
+      if (lastAuto.path === path && lastAuto.key === key) return
+      lastAuto = { path, key }
+      speak(ready, { screen: true })
+    }, 900)
     return () => clearTimeout(t)
   }, [ready, voiceGuide])
 }
+
+// 화면 설명의 앞부분(숫자 빼고)으로 '같은 내용인지' 봐요
+let lastAuto = { path: '', key: '' }
+const gist = (t) => t.replace(/[\d,.]+/g, '').replace(/\s+/g, '').slice(0, 24)
 
 // 여러 문장을 이어 붙이기 (빈 것은 빼고)
 export const sentences = (...parts) => parts.flat().filter(Boolean).join(' ')
