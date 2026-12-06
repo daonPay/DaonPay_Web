@@ -200,12 +200,21 @@ function SatelliteTab() {
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
 
-  // 서버에 들어 있는 시연용 전·후 사진과 같은 파일 (public/demo-satellite)
-  const loadExample = async () => {
+  // 예시 사진 (public/demo-satellite)
+  //   real: 2025년 3월 경북 의성 산불 전·후 실제 Sentinel-2 위성사진 (2025.3.14 / 2025.4.8, Copernicus Browser 트루 컬러)
+  //   server: 서버 시연 작업이 쓰는 4×4 픽셀 샘플 (AI 서버가 JPG를 못 받을 때 대신 써요)
+  const [example, setExample] = useState(null)
+  const loadExample = async (kind = 'real') => {
     try {
-      const get = async (name) => new File([await (await fetch(`/demo-satellite/${name}.ppm`)).blob()], `${name}.ppm`, { type: 'image/x-portable-pixmap' })
-      setBefore(await get('before'))
-      setAfter(await get('after'))
+      const files = kind === 'real' ? [['uiseong_before.jpg', 'image/jpeg'], ['uiseong_after.jpg', 'image/jpeg']] : [['before.ppm', 'image/x-portable-pixmap'], ['after.ppm', 'image/x-portable-pixmap']]
+      const get = async ([name, type]) => new File([await (await fetch(`/demo-satellite/${name}`)).blob()], name, { type })
+      setBefore(await get(files[0]))
+      setAfter(await get(files[1]))
+      if (kind === 'real') {
+        setArea({ region: '경상북도', district: '의성군' })
+        setType('WILDFIRE')
+      }
+      setExample(kind)
       setResult(null)
       setError(null)
     } catch {
@@ -239,8 +248,8 @@ function SatelliteTab() {
       <Card as="form" onSubmit={submit} className="flex flex-col gap-5 p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-t20 font-bold text-ink-strong">재난 전·후 위성사진</h2>
-          <Button type="button" variant="sky" size="md" icon="magic" onClick={loadExample}>
-            예시 사진 넣기
+          <Button type="button" variant="sky" size="md" icon="magic" onClick={() => loadExample('real')}>
+            예시: 의성 산불 위성사진
           </Button>
         </div>
         <DistrictPicker value={area} onChange={setArea} disabled={busy} />
@@ -255,9 +264,15 @@ function SatelliteTab() {
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <PhotoPick label="재난 전" file={before} onChange={setBefore} />
-          <PhotoPick label="재난 후" file={after} onChange={setAfter} />
+          <PhotoPick label={example === 'real' ? '재난 전 · 2025.3.14' : '재난 전'} file={before} onChange={(f) => (setBefore(f), setExample(null))} />
+          <PhotoPick label={example === 'real' ? '재난 후 · 2025.4.8' : '재난 후'} file={after} onChange={(f) => (setAfter(f), setExample(null))} />
         </div>
+        {example === 'real' && (
+          <p className="-mt-2 text-t13 text-mute">2025년 3월 경북 의성 산불 (안평·단촌·점곡면 일대). 출처: Copernicus Sentinel-2 데이터, European Union</p>
+        )}
+        <button type="button" onClick={() => loadExample('server')} className="-mt-2 self-start text-t13 text-sub underline underline-offset-2 hover:text-brand">
+          서버 시연용 작은 예시로 바꾸기
+        </button>
         <Button type="submit" icon="search" loading={busy} disabled={!before || !after || !area.district}>
           AI로 변화 찾기
         </Button>
@@ -302,7 +317,7 @@ function PhotoPick({ label, file, onChange }) {
   return (
     <label className="flex cursor-pointer flex-col gap-2">
       <span className="text-t15 font-bold text-ink">{label}</span>
-      <span className="grid aspect-square place-items-center overflow-hidden rounded-[16px] bg-sky-50 ring-1 ring-sky-100 hover:ring-brand">
+      <span className="grid aspect-[3/2] place-items-center overflow-hidden rounded-[16px] bg-sky-50 ring-1 ring-sky-100 hover:ring-brand">
         {ppm && cells ? (
           <span className="grid size-full" style={{ gridTemplateColumns: `repeat(${cells.w}, 1fr)` }} role="img" aria-label={`${label} 위성사진`}>
             {cells.px.map((c, i) => (
