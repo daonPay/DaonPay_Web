@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { notificationApi } from '../../api/endpoints'
 import { useApi } from '../../api/hooks'
 import { qk } from '../../api/queryKeys'
@@ -42,6 +42,17 @@ export default function NotificationBell() {
       document.removeEventListener('keydown', onKey)
     }
   }, [isOpen])
+
+  const navigate = useNavigate()
+  // 알림을 누르면 읽음으로 바꾸고, 서버가 준 화면(link)이 있으면 그리로 가요
+  const openItem = (n) => {
+    read(n)
+    const to = n.link || tagOf(n)?.link
+    if (to && to.startsWith('/')) {
+      setOpen(false)
+      navigate(to)
+    }
+  }
 
   const read = (n) => {
     if (n.isRead || readIds.has(n.notificationId)) return
@@ -119,7 +130,7 @@ export default function NotificationBell() {
             {!on ? (
               <Message
                 title="아직 알림이 없어요"
-                desc={isLoggedIn || !FEATURES.notifications ? '사는 곳에 재난 위험이 생기면 여기에서 알려 드려요.' : '로그인하면 알림을 받을 수 있어요.'}
+                desc={isLoggedIn || !FEATURES.notifications ? '지원금이 들어오거나 사는 곳에 재난 위험이 생기면 여기에서 알려 드려요.' : '로그인하면 알림을 받을 수 있어요.'}
               />
             ) : list.loading && !list.data ? (
               <div className="grid place-items-center py-10 text-brand">
@@ -128,20 +139,21 @@ export default function NotificationBell() {
             ) : list.error ? (
               <Message title="불러오지 못했어요" desc={list.error.message} />
             ) : items.length === 0 ? (
-              <Message title="새 알림이 없어요" desc="사는 곳에 재난 위험이 생기면 여기에서 알려 드려요." />
+              <Message title="새 알림이 없어요" desc="지원금이 들어오거나 사는 곳에 재난 위험이 생기면 여기에서 알려 드려요." />
             ) : (
               <ul className="divide-y divide-sky-100">
                 {items.map((n) => {
                   const unreadOne = !n.isRead && !readIds.has(n.notificationId)
-                  const risk = RISK[n.riskLevel]
+                  const tag = tagOf(n)
                   const where = [n.region && shortRegion(n.region), n.district].filter(Boolean).join(' ')
+                  const to = n.link || tag?.link
                   return (
                     <li key={n.notificationId} className={unreadOne ? 'bg-sky-50/60' : ''}>
-                      <button type="button" onClick={() => read(n)} className="flex w-full gap-3 px-4 pt-3.5 pb-2 text-left hover:bg-sky-50">
+                      <button type="button" onClick={() => openItem(n)} className="flex w-full gap-3 px-4 py-3.5 text-left hover:bg-sky-50">
                         <span className={`mt-2 size-2 shrink-0 rounded-full ${unreadOne ? 'bg-brand' : 'bg-transparent'}`} />
                         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <span className="flex flex-wrap items-center gap-1.5">
-                            {risk && <span className={`rounded-full px-2 py-0.5 text-t12 font-bold ${risk.cls}`}>{risk.label}</span>}
+                            {tag && <span className={`rounded-full px-2 py-0.5 text-t12 font-bold ${tag.cls}`}>{tag.label}</span>}
                             <span className={`text-t15 ${unreadOne ? 'font-bold text-ink-strong' : 'font-medium text-ink'}`}>{n.title}</span>
                           </span>
                           {n.content && <span className="text-t14 text-sub">{n.content}</span>}
@@ -149,17 +161,13 @@ export default function NotificationBell() {
                             {where && `${where} · `}
                             {date(n.createdAt, { time: true })}
                           </span>
+                          {to?.startsWith('/') && tag?.action && (
+                            <span className="mt-1 inline-flex items-center gap-1 self-start rounded-full bg-white px-3 py-1.5 text-t14 font-bold text-brand ring-1 ring-sky-100">
+                              <Icon name={tag.icon ?? 'chevronRight'} size={16} /> {tag.action}
+                            </span>
+                          )}
                         </span>
                       </button>
-                      {risk?.shelter && (
-                        <Link
-                          to="/shelters"
-                          onClick={() => (read(n), setOpen(false))}
-                          className="ml-9 mb-3 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-t14 font-bold text-brand ring-1 ring-sky-100 hover:bg-sky-50"
-                        >
-                          <Icon name="shield" size={16} /> 가까운 대피소 보기
-                        </Link>
-                      )}
                     </li>
                   )
                 })}
@@ -172,12 +180,20 @@ export default function NotificationBell() {
   )
 }
 
-// 서버 위험도 → 알림 표시
+// 알림 종류 → 표시 (서버 type, 예전 응답은 riskLevel)
+const TYPE = {
+  DISASTER_ALERT: { label: '재난', cls: 'bg-danger text-white', link: '/shelters', action: '가까운 대피소 보기', icon: 'shield' },
+  GRANT_RECEIVED: { label: '지원금', cls: 'bg-ok-soft text-ok', action: '받은 지원금 보기', icon: 'gift' },
+  PAYMENT_DONE: { label: '결제', cls: 'bg-sky-50 text-brand', action: '쓴 내역 보기', icon: 'qr' },
+  GRANT_EXPIRING: { label: '기한', cls: 'bg-warn-soft text-warn', action: '남은 지원금 보기', icon: 'clock' },
+  NEW_BENEFIT: { label: '새 지원금', cls: 'bg-sky-50 text-brand', link: '/benefits', action: '받을 수 있는 지원금 보기', icon: 'search' },
+}
 const RISK = {
-  HIGH: { label: '긴급', cls: 'bg-danger text-white', shelter: true },
-  MEDIUM: { label: '주의', cls: 'bg-warn-soft text-warn', shelter: true },
+  HIGH: { ...TYPE.DISASTER_ALERT, label: '긴급' },
+  MEDIUM: { ...TYPE.DISASTER_ALERT, label: '주의', cls: 'bg-warn-soft text-warn' },
   LOW: { label: '안내', cls: 'bg-sky-50 text-brand' },
 }
+const tagOf = (n) => RISK[n.riskLevel] ?? TYPE[n.type]
 
 function Message({ title, desc }) {
   return (

@@ -223,26 +223,26 @@ export const applicationApi = {
   cancel: (id) => http.patch(`/applications/${id}/cancel`),
 }
 
-// 알림 (서버 main: 위성사진 위험 분석 결과로 그 지역 회원에게 만들어지는 위험 안내)
-// 서버 응답은 배열 [{ id, riskLevel(HIGH|MEDIUM|LOW), region, district, title, message, read, createdAt }] (최신순)
-// 화면은 { content, totalElements } 모양으로 써서 여기서 바꿔요. 페이지·안 읽은 것만 거르기도 여기서 해요.
+// 알림 (서버 main): GET /notifications/me?isRead=&page=&size= → Page { content: [{ notificationId, type, title, content, link, isRead, createdAt }], totalElements }
+//   type: GRANT_RECEIVED(지원금 받음) | PAYMENT_DONE(결제) | GRANT_EXPIRING(기한 임박) | DISASTER_ALERT(재난 위험) | NEW_BENEFIT(새 지원금)
+//   예전 응답(배열, id/read/message/riskLevel)도 받을 수 있게 모양을 맞춰요.
 const toNotification = (n) => ({
   ...n,
   notificationId: n.notificationId ?? n.id,
   isRead: n.isRead ?? n.read ?? false,
   content: n.content ?? n.message,
+  type: n.type ?? (n.riskLevel ? 'DISASTER_ALERT' : undefined),
 })
 export const notificationApi = {
-  mine: async ({ isRead, page = 0, size = 20 } = {}) => {
-    const r = await http.get('/notifications/me')
-    const all = (Array.isArray(r) ? r : (r?.content ?? [])).map(toNotification)
-    const list = isRead === undefined ? all : all.filter((n) => n.isRead === isRead)
-    return { content: list.slice(page * size, page * size + size), totalElements: list.length, totalPages: Math.max(1, Math.ceil(list.length / size)) }
+  mine: async ({ isRead, page = 0, size = 6 } = {}) => {
+    const r = await http.get('/notifications/me', { query: { isRead, page, size } })
+    if (Array.isArray(r)) {
+      const all = r.map(toNotification)
+      const list = isRead === undefined ? all : all.filter((n) => n.isRead === isRead)
+      return { content: list.slice(page * size, page * size + size), totalElements: list.length }
+    }
+    return { ...r, content: (r?.content ?? []).map(toNotification), totalElements: r?.totalElements ?? 0 }
   },
   read: (id) => http.patch(`/notifications/${id}/read`),
-  // 서버에 '모두 읽음'이 없어서 안 읽은 알림을 하나씩 읽음 처리해요
-  readAll: async () => {
-    const { content } = await notificationApi.mine({ isRead: false, size: 500 })
-    await Promise.all(content.map((n) => notificationApi.read(n.notificationId)))
-  },
+  readAll: () => http.patch('/notifications/read-all'),
 }

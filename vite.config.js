@@ -17,6 +17,10 @@ export default defineConfig(({ mode }) => {
           // 백엔드가 꺼져 있으면 vite는 내용 없는 500을 줘요.
           // 화면에서 "서버 오류"와 헷갈리지 않게 503 + 안내 문구로 바꿔 줘요.
           configure(proxy) {
+            // 개발 서버를 거치면 브라우저 입장에서는 같은 주소라 CORS가 필요 없어요.
+            // 그런데 브라우저가 붙인 Origin(localhost:5173)이 그대로 가면, 허용 목록이 빈 서버(daonpay.cors.allowed-origins)가
+            // 403으로 막아요. 그래서 백엔드로 넘길 때 Origin을 떼요. (배포 주소는 서버의 DAONPAY_CORS_ALLOWED_ORIGINS에 넣어야 해요)
+            proxy.on('proxyReq', (proxyReq) => proxyReq.removeHeader('origin'))
             proxy.on('error', (err, _req, res) => {
               if (!res || res.headersSent || typeof res.writeHead !== 'function') return
               res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' })
