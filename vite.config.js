@@ -23,6 +23,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     define: { __LAN_HOST__: JSON.stringify(lan) },
     server: {
+      // 휴대폰을 같은 와이파이가 아닌 곳에서도 열 수 있게 https 터널 주소를 허용해요 (ngrok, cloudflared)
+      allowedHosts: ['.ngrok-free.app', '.ngrok.app', '.trycloudflare.com'],
       proxy: {
         '/api': {
           target,
