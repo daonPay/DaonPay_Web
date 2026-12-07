@@ -34,6 +34,24 @@ const saveCred = (c) => {
 const newRequestId = () => `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 const Detector = typeof window !== 'undefined' ? window.BarcodeDetector : undefined
 
+// 사파리처럼 BarcodeDetector가 없는 브라우저용 QR 읽기 (jsQR, Apache-2.0). 필요할 때만 CDN에서 한 번 불러와요.
+let jsQrPromise = null
+function loadJsQr() {
+  if (window.jsQR) return Promise.resolve(window.jsQR)
+  jsQrPromise ??= new Promise((resolve) => {
+    const el = document.createElement('script')
+    el.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'
+    el.async = true
+    el.onload = () => resolve(window.jsQR ?? null)
+    el.onerror = () => {
+      jsQrPromise = null
+      resolve(null)
+    }
+    document.head.appendChild(el)
+  })
+  return jsQrPromise
+}
+
 // 가게 단말기 화면: 사람 계정이 아니라 단말기 코드·비밀키로 로그인해요.
 export default function TerminalPage() {
   const [cred, setCred] = useState(loadCred) // { code, secret, name, placeId, placeName }
@@ -245,9 +263,30 @@ function Scanner({ cred }) {
 
   const startCamera = async () => {
     setCamError('')
-    if (!Detector) {
-      setCamError('이 브라우저는 카메라로 QR 읽기를 지원하지 않아요. 아래 칸에 붙여 넣어 주세요.')
-      return
+    // QR 읽는 방법: 크롬은 브라우저에 있는 BarcodeDetector, 아이패드·아이폰 사파리처럼 없으면 jsQR을 그때 불러와요
+    let read = null
+    if (Detector) {
+      const det = new Detector({ formats: ['qr_code'] })
+      read = async (v) => (await det.detect(v))[0]?.rawValue
+    } else {
+      const jsQR = await loadJsQr()
+      if (!jsQR) {
+        setCamError('QR 읽기 도구를 불러오지 못했어요. 인터넷 연결을 확인하거나, 기본 카메라 앱으로 손님 QR을 찍어 주세요.')
+        return
+      }
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
+      read = async (v) => {
+        const w = v.videoWidth
+        const h = v.videoHeight
+        if (!w || !h) return null
+        const scale = Math.min(1, 640 / Math.max(w, h)) // 크면 줄여서 빠르게
+        canvas.width = Math.round(w * scale)
+        canvas.height = Math.round(h * scale)
+        ctx.drawImage(v, 0, 0, canvas.width, canvas.height)
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height)
+        return jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })?.data
+      }
     }
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
@@ -256,14 +295,14 @@ function Scanner({ cred }) {
       requestAnimationFrame(() => {
         if (!video.current) return
         video.current.srcObject = s
+        video.current.setAttribute('playsinline', '') // 아이폰·아이패드에서 전체 화면으로 안 바뀌게
         video.current.play()
-        const det = new Detector({ formats: ['qr_code'] })
         timer.current = setInterval(async () => {
           try {
-            const codes = await det.detect(video.current)
-            if (codes[0]?.rawValue) {
+            const text = await read(video.current)
+            if (text) {
               stopCamera()
-              verify(codes[0].rawValue)
+              verify(text)
             }
           } catch {
             /* 다음 장면에서 다시 시도 */
