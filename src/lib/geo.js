@@ -52,11 +52,19 @@ export function useMyLocation({ preferHome = false } = {}) {
       return
     }
     setState((s) => ({ ...s, status: 'loading' }))
-    navigator.geolocation.getCurrentPosition(
-      (p) => setState({ pos: { lat: p.coords.latitude, lng: p.coords.longitude, label: '내 위치' }, status: 'ok', message: '' }),
-      (e) => fallback(e.code === 1 ? '위치 권한이 꺼져 있어요.' : '내 위치를 찾지 못했어요.'),
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
-    )
+    const ok = (p) => setState({ pos: { lat: p.coords.latitude, lng: p.coords.longitude, label: '내 위치' }, status: 'ok', message: '' })
+    // 맥·노트북은 GPS가 없어서 '정확하게' 찾기가 자주 실패하거나 오래 걸려요.
+    // 그래서 정확하게 한 번 → 안 되면 와이파이 기준(대략)으로 한 번 더 찾아요.
+    const why = (e) =>
+      e.code === 1
+        ? '위치 권한이 꺼져 있어요. 주소창 왼쪽 아이콘에서 위치를 허용해 주세요.'
+        : e.code === 3
+          ? '내 위치를 찾는 데 시간이 너무 오래 걸렸어요.'
+          : '내 위치를 찾지 못했어요. 맥이라면 시스템 설정 > 개인정보 보호 및 보안 > 위치 서비스에서 브라우저를 켜 주세요.'
+    navigator.geolocation.getCurrentPosition(ok, (e) => {
+      if (e.code === 1) return fallback(why(e))
+      navigator.geolocation.getCurrentPosition(ok, (e2) => fallback(why(e2)), { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 })
+    }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 })
   }, [fallback])
 
   const goHome = useCallback(async () => {
