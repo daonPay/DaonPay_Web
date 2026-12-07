@@ -40,7 +40,8 @@ jobs:
 
   deploy:
     name: Deploy and verify EC2
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # main에 합쳐졌을 때, 또는 Actions에서 'Run workflow'로 main을 직접 돌렸을 때 배포해요.
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
