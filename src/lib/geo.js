@@ -42,6 +42,11 @@ export function useMyLocation({ preferHome = false } = {}) {
   }, [])
 
   const locate = useCallback(() => {
+    // http://10.x.x.x처럼 https가 아닌 주소에서는 브라우저가 위치를 아예 알려 주지 않아요
+    if (!window.isSecureContext) {
+      fallback('이 주소(https가 아님)에서는 내 위치를 찾을 수 없어요.')
+      return
+    }
     if (!navigator.geolocation) {
       fallback('이 브라우저는 위치 찾기를 지원하지 않아요.')
       return

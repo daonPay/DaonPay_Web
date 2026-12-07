@@ -4,11 +4,10 @@ import { useAuth } from '../../auth/auth'
 import { sentences, useScreenSpeech, useSettings } from '../../context/settings'
 import Icon from '../../components/ui/Icon'
 import Logo from '../../components/ui/Logo'
-import { Button, Field, Input, inputCls } from '../../components/ui/kit'
+import { Button, Field, Input } from '../../components/ui/kit'
 import IncomeInput from '../../components/IncomeInput'
+import AddressSelect from '../../components/AddressSelect'
 import { bracketFromIncome } from '../../lib/income'
-import { REGIONS } from '../../api/labels'
-import { districtsOf } from '../../api/districts'
 import { useBenefitProfile } from '../../lib/benefitProfile'
 
 // 로그인 · 회원가입 화면 틀: 아래 탭 없이 한 가지 일에만 집중해요.
@@ -143,7 +142,7 @@ export function SignupPage() {
   const { notify } = useSettings()
   const { state } = useLocation()
   useScreenSpeech(
-    '회원가입 화면이에요. 이름, 이메일, 비밀번호를 차례로 적어 주세요. 비밀번호는 8자 이상이고, 한 번 더 똑같이 적어야 해요. 그 아래에서 나이, 사는 곳과 시·군·구를 고르고, 함께 사는 가족 수와 집 전체의 한 달 소득을 만 원 단위로 적어 주세요. 받을 수 있는 지원금을 추천할 때 쓰고, 사는 곳에 재난이 나면 지원금을 바로 보내 드릴 때 써요. 다 적으면 가입하고 시작하기 버튼을 눌러 주세요.',
+    '회원가입 화면이에요. 이름, 이메일, 비밀번호를 차례로 적어 주세요. 비밀번호는 8자 이상이고, 한 번 더 똑같이 적어야 해요. 그 아래에서 나이를 적고, 사는 곳의 시·도와 시·군·구를 고르고, 함께 사는 가족 수와 집 전체의 한 달 소득을 만 원 단위로 적어 주세요. 받을 수 있는 지원금을 추천할 때 쓰고, 사는 곳에 재난이 나면 지원금을 바로 보내 드릴 때 써요. 다 적으면 가입하고 시작하기 버튼을 눌러 주세요.',
   )
   const setBenefit = useBenefitProfile((s) => s.setField)
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', age: '', region: '', district: '' })
@@ -154,12 +153,6 @@ export function SignupPage() {
   const [error, setError] = useState('')
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   // 시·도를 바꾸면 시·군·구를 다시 골라요. 세종처럼 하나뿐이면 바로 넣어 줘요.
-  const setRegion = (e) => {
-    const region = e.target.value
-    const list = districtsOf(region)
-    setForm((f) => ({ ...f, region, district: list.length === 1 ? list[0] : '' }))
-  }
-  const districts = districtsOf(form.region)
 
   // 서버 규칙: 이름(50자 이하), 이메일 형식, 비밀번호 8~64자
   const emailOk = /.+@.+\..+/.test(form.email.trim())
@@ -220,40 +213,13 @@ export function SignupPage() {
         </Field>
         <div className="flex flex-col gap-1 border-t border-sky-100 pt-5">
           <span className="text-t17 font-bold text-ink-strong">받을 수 있는 지원금을 찾아 드려요</span>
-          <span className="text-t14 text-sub">자세한 주소는 묻지 않아요. 사는 시·군·구에 재난이 나면 신청하지 않아도 알림과 지원금을 바로 보내 드려요.</span>
         </div>
-        {/* 글씨를 키우면 칸이 모자라서 나이와 사는 곳이 두 줄로 나뉘어요 */}
-        <div className="flex flex-wrap gap-3">
-          <div className="w-28">
+        <div className="w-28">
           <Field label="나이 (만)" error={form.age !== '' && !ageOk ? '0~130 사이' : ''}>
             <Input type="number" inputMode="numeric" min={0} max={130} value={form.age} onChange={set('age')} placeholder="예: 72" />
           </Field>
-          </div>
-          <div className="min-w-[11rem] flex-1">
-          <Field label="사는 곳">
-            <select value={form.region} onChange={setRegion} className={`${inputCls} select-arrow`} aria-label="사는 곳 (시·도)">
-              <option value="">골라 주세요</option>
-              {REGIONS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </Field>
-          </div>
-          <div className="min-w-[11rem] flex-1 basis-full">
-          <Field label="시·군·구">
-            <select value={form.district} onChange={set('district')} disabled={!form.region} className={`${inputCls} select-arrow disabled:opacity-50`} aria-label="사는 곳 (시·군·구)">
-              <option value="">{form.region ? '골라 주세요' : '사는 곳을 먼저 골라 주세요'}</option>
-              {districts.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-          </Field>
-          </div>
         </div>
+        <AddressSelect value={{ region: form.region, district: form.district }} onChange={(v) => setForm((f) => ({ ...f, ...v }))} />
         <div className="flex flex-col gap-2">
           <IncomeInput value={income} onChange={setIncome} />
           <span className="text-t13 text-mute">받을 수 있는 지원금을 고를 때만 써요. 나중에 내 정보에서 바꿀 수 있어요.</span>

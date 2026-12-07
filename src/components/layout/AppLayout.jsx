@@ -37,7 +37,7 @@ export default function AppLayout() {
       if (spokenAt.current >= changedAt) return
       const text = describeDom()
       if (text) speak(text, { screen: true })
-    }, 1500)
+    }, 3000) // 화면이 자기 설명을 읽을 시간을 넉넉히 줘요 (먼저 제목을 읽다가 끊기고 다른 말을 하지 않게)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, voiceGuide])

@@ -1,3 +1,4 @@
+import './reset' // ?reset → 저장된 기록 지우고 첫 화면부터 (가장 먼저)
 import { QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

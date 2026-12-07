@@ -5,10 +5,29 @@
 
 const PREFIX = 'daonpay-qr:'
 
-export const buildUserQr = (token, amount) => `${PREFIX}${amount}:${token}`
+// 결제 QR 안에는 '단말기 화면 주소'를 넣어요:  http://<이 컴퓨터>:5173/terminal?qr=daonpay-qr:<금액>:<토큰>
+//   → 가게 아이패드·휴대폰의 기본 카메라로 찍기만 해도 단말기 화면이 열리고 바로 결제돼요 (QR 읽는 프로그램 없이)
+//   → 단말기 화면의 카메라로 찍어도 똑같이 읽어요 (parseUserQr)
+// 이 화면을 localhost로 열었으면 다른 기기가 들어올 수 없으니, 같은 와이파이 주소(__LAN_HOST__)로 바꿔 넣어요.
+function terminalBase() {
+  const { protocol, hostname, port, origin } = window.location
+  const local = hostname === 'localhost' || hostname.startsWith('127.')
+  // eslint-disable-next-line no-undef
+  const lan = typeof __LAN_HOST__ === 'string' ? __LAN_HOST__ : ''
+  return local && lan ? `${protocol}//${lan}${port ? `:${port}` : ''}` : origin
+}
+export const buildUserQr = (token, amount) => `${terminalBase()}/terminal?qr=${encodeURIComponent(`${PREFIX}${amount}:${token}`)}`
 
 export function parseUserQr(text) {
-  const t = (text || '').trim()
+  let t = (text || '').trim()
+  // 주소 모양이면 ?qr= 안의 값을 꺼내요
+  if (/^https?:\/\//.test(t)) {
+    try {
+      t = new URL(t).searchParams.get('qr') ?? t
+    } catch {
+      /* 주소가 아니면 그대로 */
+    }
+  }
   if (!t.startsWith(PREFIX)) return { token: t, amount: null }
   const rest = t.slice(PREFIX.length)
   const i = rest.indexOf(':')

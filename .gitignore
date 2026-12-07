@@ -26,3 +26,6 @@ dist-ssr
 # 개인 환경 설정
 .env
 .env.local
+
+# 개발용 https 인증서 (npm run dev:https가 만들어요)
+.cert

@@ -94,7 +94,8 @@ function MyQr() {
   const [confirming, setConfirming] = useState(false) // 쉬운 화면: QR을 띄우기 전에 금액을 한 번 더 확인
   const queryClient = useQueryClient()
   const fund = useApi(qk.fund, () => fundApi.me(), { enabled: isLoggedIn })
-  const [amount, setAmount] = useState(0)
+  // ?amount=3000 으로 들어오면(가게 QR 결제 화면에서) 금액을 미리 넣어 둬요
+  const [amount, setAmount] = useState(() => Math.max(0, Math.floor(Number(new URLSearchParams(window.location.search).get('amount')) || 0)))
   const [qr, setQr] = useState(null) // { qrToken, expiresAt, ttlSeconds, receivedAt, amount }
   const [paid, setPaid] = useState(null) // { amount, at, remaining }
   const [error, setError] = useState(null)

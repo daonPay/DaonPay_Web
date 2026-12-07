@@ -163,7 +163,7 @@ export function PlacesPage({ mode = 'use' }) {
         {/* 내 위치 ↔ 사는 곳(회원가입 때 넣은 시·군·구): 사는 동네에 재난이 났을 때 그곳 대피소·가게를 바로 봐요 */}
         {loc.home && !region && (
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="지도 기준">
-            <Choice on={loc.status === 'ok' || loc.status === 'fallback'} onClick={loc.locate} className="!py-2.5 !text-t15">
+            <Choice on={loc.status === 'ok'} onClick={loc.locate} className="!py-2.5 !text-t15">
               <Icon name="pin" size={18} />
               내 위치
             </Choice>
@@ -173,7 +173,7 @@ export function PlacesPage({ mode = 'use' }) {
             </Choice>
           </div>
         )}
-        {center && <PlaceMap center={center} places={items} selectedId={selectedId} onSelect={pick} height={320} />}
+        {center && <PlaceMap center={center} mine={!area && loc.status === 'ok'} places={items} selectedId={selectedId} onSelect={pick} height={320} />}
         {!center && (
           <div className="grid h-[320px] place-items-center rounded-[24px] bg-sky-50 text-t15 text-sub">
             {area?.failed ? `${areaLabel({ region, district })}의 위치를 찾지 못했어요. 아래 목록에서 볼 수 있어요.` : area ? `${areaLabel({ region, district })}을(를) 찾는 중이에요…` : '내 위치를 찾는 중이에요…'}

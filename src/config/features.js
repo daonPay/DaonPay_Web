@@ -7,5 +7,6 @@ export const FEATURES = {
   fundGrants: false, // GET /support-funds/me/grants — 받은 지원금 건별 정보 (없으면 이 기기 기록, 서버가 405를 줘서 콘솔에 빨간 줄이 떠요)
   fundTransactions: false, // GET /wallets/me/transactions — 쓴 내역·받은 내역 (없으면 이 기기 기록)
   mapSearch: false, // GET /map/places/search — 내 주변 등록 장소 (없으면 주소로 위치를 찾아요)
+  userMe: false, // GET/PATCH /users/me, /users/me/income-assessment — 서버 fix/main-api-sync 브랜치가 main에 합쳐지면 true
   notifications: true, // /notifications/me — 알림 (서버 main에 있어요: 위성사진 위험 분석 → 그 지역 회원에게 위험 안내)
 }

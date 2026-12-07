@@ -168,10 +168,18 @@ export default function PayPage() {
         <Sheet title="결제 기능 준비 중" onClose={() => setNotReady(false)}>
           <div className="flex flex-col gap-4 pb-2">
             <p className="text-t16 text-ink">
-              QR 읽기와 결제 확인 화면까지는 준비됐어요. 실제로 잔액에서 빼는 <b>서버 결제 기능</b>이 아직 없어서 여기서 멈춰요.
+              가게 QR을 찍어서 내는 방식은 서버에 아직 없어요.
             </p>
-            <p className="rounded-[14px] bg-sky-50 px-4 py-3 text-t14 text-sub">백엔드에 결제 API가 생기면 이 버튼으로 바로 결제돼요. (요청서: docs/결제API_요청서.md)</p>
-            <Button onClick={() => setNotReady(false)}>확인</Button>
+            <p className="rounded-[14px] bg-sky-50 px-4 py-3 text-t15 leading-relaxed text-ink">
+              대신 <b>내 결제 QR</b>을 가게 단말기에 보여 주면 지금 바로 {won(info.amount)}이 결제돼요.
+            </p>
+            {/* 서버에 있는 결제: 손님 QR(POST /qr) → 가게 단말기가 확인(POST /qr/verify)하면 잔액에서 빠져요 */}
+            <Button to={`/qr?amount=${info.amount}`} icon="qr">
+              {won(info.amount)} 결제 QR 보여 주기
+            </Button>
+            <Button variant="gray" onClick={() => setNotReady(false)}>
+              닫기
+            </Button>
           </div>
         </Sheet>
       )}

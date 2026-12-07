@@ -134,7 +134,7 @@ export function speak(text, { screen = false, retried = false } = {}) {
   // ⑦ 크롬 음성이 멈춰 있으면 speak()를 해도 아무 일도 안 일어나요(시작도, 오류도 없음)
   //    → 2.5초 안에 시작하지 않으면 한 번 풀어 주고(cancel·resume) 기본 목소리로 다시 읽어요. 그래도 안 되면 알려 줘요.
   setTimeout(() => {
-    if (started || my !== session) return
+    if (started || my !== session || synth.speaking) return // 이미 소리가 나고 있으면 다시 읽지 않아요 (같은 말 반복 방지)
     if (!retried) {
       synth.cancel()
       synth.resume()
