@@ -98,9 +98,20 @@ export function PlacesPage({ mode = 'use' }) {
   const listLoading = near.loading && (osm.loading || !osm.items.length)
   const selected = items.find((p) => p.id === selectedId) ?? null
 
+  // 목록은 한 쪽에 PAGE_SIZE곳씩 보여 줘요. 종류·지역·검색어가 바뀌면 첫 쪽으로 돌아가요.
+  const listKey = [type, region, district, keyword, onlyPay].join('|')
+  const [pager, setPager] = useState({ key: listKey, page: 0 })
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const page = Math.min(pager.key === listKey ? pager.page : 0, pageCount - 1)
+  const pageItems = items.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+  const goPage = (n) => setPager({ key: listKey, page: Math.max(0, Math.min(n, pageCount - 1)) })
+
   const pick = (p) => {
     setSelectedId(p.id)
-    document.getElementById(`place-${p.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    // 지도에서 고른 곳이 다른 쪽에 있으면 그 쪽으로 넘겨요
+    const i = items.findIndex((x) => x.id === p.id)
+    if (i >= 0) goPage(Math.floor(i / PAGE_SIZE))
+    setTimeout(() => document.getElementById(`place-${p.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0)
   }
 
   // 화면 읽어 주기: 가까운 곳부터
@@ -312,7 +323,7 @@ export function PlacesPage({ mode = 'use' }) {
             )}
           </div>
           <List>
-            {items.map((p) => {
+            {pageItems.map((p) => {
               const c = placeCategory(p.category)
               const on = p.id === selectedId
               return (
@@ -347,6 +358,7 @@ export function PlacesPage({ mode = 'use' }) {
               )
             })}
           </List>
+          {pageCount > 1 && <Pager page={page} count={pageCount} onChange={goPage} />}
           {near.source === 'address' && near.locating === 0 && (
             <p className="flex gap-2 px-1 text-t13 text-mute">
               <Icon name="info" size={16} className="mt-0.5 shrink-0" />
@@ -356,6 +368,26 @@ export function PlacesPage({ mode = 'use' }) {
         </>
       )}
     </Screen>
+  )
+}
+
+const PAGE_SIZE = 5
+
+// 쪽 넘기기: 큰 '이전 / 다음' 버튼과 지금 몇 쪽인지 (어르신도 누르기 쉽게)
+function Pager({ page, count, onChange }) {
+  const btn = 'flex h-12 flex-1 items-center justify-center gap-1 rounded-[14px] bg-white text-t16 font-bold text-brand ring-1 ring-sky-100 transition-colors hover:bg-sky-50 disabled:text-mute disabled:hover:bg-white'
+  return (
+    <nav aria-label="목록 쪽 넘기기" className="flex items-center gap-2">
+      <button type="button" className={btn} disabled={page === 0} onClick={() => onChange(page - 1)}>
+        <Icon name="chevronLeft" size={18} /> 이전
+      </button>
+      <span className="min-w-[72px] text-center text-t16 font-bold text-ink" aria-live="polite">
+        {page + 1} / {count}쪽
+      </span>
+      <button type="button" className={btn} disabled={page >= count - 1} onClick={() => onChange(page + 1)}>
+        다음 <Icon name="chevronRight" size={18} />
+      </button>
+    </nav>
   )
 }
 
