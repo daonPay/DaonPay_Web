@@ -58,6 +58,10 @@ jobs:
           cache: npm
 
       - name: Build deployment bundle
+        # 카카오 지도 JavaScript 키는 저장소 Settings > Secrets and variables > Actions 의
+        # KAKAO_JS_KEY 에서 넣어요. 없으면 지도 대신 오픈스트리트맵으로 주변 장소를 찾아요.
+        env:
+          VITE_KAKAO_JS_KEY: ${{ secrets.KAKAO_JS_KEY }}
         run: |
           npm ci
           npm run build
