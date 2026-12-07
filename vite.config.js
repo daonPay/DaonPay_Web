@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { existsSync, readFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { defineConfig, loadEnv } from 'vite'
 
@@ -23,6 +24,11 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     define: { __LAN_HOST__: JSON.stringify(lan) },
     server: {
+      // npm run dev:https → https로 켜요. 휴대폰·아이패드에서도 내 위치·마이크·카메라가 돼요 (인증서는 scripts/make-cert.mjs가 만들어요)
+      https:
+        mode === 'https' && existsSync('.cert/key.pem')
+          ? { key: readFileSync('.cert/key.pem'), cert: readFileSync('.cert/cert.pem') }
+          : undefined,
       // 휴대폰을 같은 와이파이가 아닌 곳에서도 열 수 있게 https 터널 주소를 허용해요 (ngrok, cloudflared)
       allowedHosts: ['.ngrok-free.app', '.ngrok.app', '.trycloudflare.com'],
       proxy: {

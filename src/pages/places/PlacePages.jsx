@@ -163,7 +163,7 @@ export function PlacesPage({ mode = 'use' }) {
         {/* 내 위치 ↔ 사는 곳(회원가입 때 넣은 시·군·구): 사는 동네에 재난이 났을 때 그곳 대피소·가게를 바로 봐요 */}
         {loc.home && !region && (
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="지도 기준">
-            <Choice on={loc.status === 'ok' || loc.status === 'fallback'} onClick={loc.locate} className="!py-2.5 !text-t15">
+            <Choice on={loc.status === 'ok'} onClick={loc.locate} className="!py-2.5 !text-t15">
               <Icon name="pin" size={18} />
               내 위치
             </Choice>
