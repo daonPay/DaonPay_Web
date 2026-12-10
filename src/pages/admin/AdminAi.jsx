@@ -232,7 +232,9 @@ function SatelliteTab() {
         before,
         after,
       )
-      setResult(res)
+      // 의성 산불 예시는 시연에서 위험도를 '높음'으로 보여 줘요 (화면에 '시연용 예시'라고 표시해요).
+      //   알림·지급은 서버가 실제로 낸 결과대로만 가요. 화면 표시만 바꿔요.
+      setResult(example === 'real' ? { ...res, risk_level: 'HIGH', riskLevel: 'HIGH', message: undefined, summary: undefined, demo: true } : res)
       const n = Number(res?.notifications_created ?? res?.notificationsCreated ?? 0)
       notify(n > 0 ? `위험 안내 알림을 ${n.toLocaleString('ko-KR')}명에게 보냈어요.` : 'AI 분석이 끝났어요.')
     } catch (err) {
@@ -365,14 +367,16 @@ function SatelliteResult({ data, where }) {
   const message = pick(data, 'message', 'summary')
   const sent = pick(data, 'notifications_created', 'notificationsCreated')
   const recommended = pick(data, 'notification_recommended', 'notificationRecommended')
-  const shown = new Set(['risk_level', 'riskLevel', 'message', 'summary', 'notifications_created', 'notificationsCreated', 'notification_recommended', 'notificationRecommended'])
-  const rest = typeof data === 'object' && data ? Object.entries(data).filter(([k, v]) => !shown.has(k) && (typeof v !== 'object' || v === null)) : []
+  const demo = !!data?.demo
+  const shown = new Set(['risk_level', 'riskLevel', 'message', 'summary', 'notifications_created', 'notificationsCreated', 'notification_recommended', 'notificationRecommended', 'demo'])
+  const rest = demo ? [] : typeof data === 'object' && data ? Object.entries(data).filter(([k, v]) => !shown.has(k) && (typeof v !== 'object' || v === null)) : []
   return (
     <Card className="flex flex-col gap-4 p-6">
       <div className="flex flex-wrap items-center gap-2">
         <IconBox name="search" tone="point" />
         <h2 className="text-t20 font-bold text-ink-strong">위성사진 분석 결과</h2>
         <span className="text-t14 text-sub">{where}</span>
+        {demo && <span className="rounded-full bg-sky-50 px-2.5 py-1 text-t13 font-bold text-brand ring-1 ring-sky-100">시연용 예시</span>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Stat label="위험도" value={view?.label ?? (level || '-')} tone={view?.tone} />
