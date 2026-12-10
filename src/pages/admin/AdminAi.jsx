@@ -228,13 +228,13 @@ function SatelliteTab() {
     setError(null)
     try {
       const res = await aiApi.satellite(
-        { disasterType: modelDisasterType(type), region: area.region, district: area.district || null, reportText: '관리자 위성사진 전·후 비교' },
+        { disasterType: modelDisasterType(type), region: area.region, district: area.district || null, reportText: '관리자 위성사진 전·후 비교', demoSample: example === 'real' },
         before,
         after,
       )
-      // 의성 산불 예시는 시연에서 위험도를 '높음'으로 보여 줘요 (화면에 '시연용 예시'라고 표시해요).
-      //   알림·지급은 서버가 실제로 낸 결과대로만 가요. 화면 표시만 바꿔요.
-      setResult(example === 'real' ? { ...res, risk_level: 'HIGH', riskLevel: 'HIGH', message: undefined, summary: undefined, demo: true } : res)
+      // 의성 산불 예시(demoSample)는 서버가 위험도 HIGH로 처리하고 그 시·도 회원에게 재난 알림을 보내요.
+      //   서버가 아직 이 기능이 없어도 화면은 '높음'으로 보여 줘요. 화면에는 '시연용 예시'라고 표시해요.
+      setResult(example === 'real' ? { ...res, risk_level: 'HIGH', riskLevel: 'HIGH', message: res?.demo_sample ? res.message : undefined, summary: undefined, demo: true } : res)
       const n = Number(res?.notifications_created ?? res?.notificationsCreated ?? 0)
       notify(n > 0 ? `위험 안내 알림을 ${n.toLocaleString('ko-KR')}명에게 보냈어요.` : 'AI 분석이 끝났어요.')
     } catch (err) {
