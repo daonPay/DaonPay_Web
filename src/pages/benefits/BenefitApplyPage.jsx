@@ -74,12 +74,13 @@ function Wizard({ it, saved, startAt }) {
     reasons: saved?.form?.reasons ?? [],
     memo: saved?.form?.memo ?? '',
   }))
-  const [method, setMethod] = useState(saved?.method ?? (applyUrl ? 'ONLINE' : phone ? 'PHONE' : 'VISIT'))
+  const [method, setMethod] = useState(saved?.method ?? (it.local ? 'APP' : applyUrl ? 'ONLINE' : phone ? 'PHONE' : 'VISIT'))
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   const formOk = form.name.trim() && form.address.trim()
   const count = (k) => rows.filter((r) => r.status === k).length
 
   const ways = [
+    it.local && { key: 'APP', title: '다온페이로 바로', desc: '다온페이에서 신청서를 바로 내요. 피해가 확인되면 지원금이 다온페이로 들어와요.' },
     applyUrl && { key: 'ONLINE', title: '온라인으로', desc: '공식 안내 화면에서 신청해요.' },
     phone && { key: 'PHONE', title: `전화로 (${phone})`, desc: '전화로 묻고 신청 방법을 안내받아요.' },
     { key: 'VISIT', title: '직접 가서', desc: `${place}에 가서 신청해요.` },
@@ -324,6 +325,14 @@ function Done({ it, form, method, place, applyUrl, phone, saved, onEdit, onAppli
           </span>
         </p>
       )}
+      {method === 'APP' && !applied && (
+        <p className="flex gap-2 rounded-[16px] bg-sky-50 px-4 py-3 text-t16 leading-relaxed text-ink">
+          <Icon name="file" size={22} className="mt-0.5 shrink-0 text-brand" />
+          <span>
+            아래 <b>신청서 내기</b>를 누르면 내 신청 내역에 기록돼요. 피해가 확인되면 지원금이 다온페이로 들어오고, 알림으로 알려 드려요.
+          </span>
+        </p>
+      )}
       {method === 'ONLINE' && applyUrl && (
         <a href={applyUrl} target="_blank" rel="noreferrer" className="flex h-14 items-center justify-center gap-2 rounded-[16px] bg-white text-t17 font-bold text-brand ring-1 ring-sky-100">
           <Icon name="external" size={22} /> 공식 안내 열어서 신청하기
@@ -342,7 +351,7 @@ function Done({ it, form, method, place, applyUrl, phone, saved, onEdit, onAppli
         </p>
       ) : (
         <Button icon="check" onClick={onApplied}>
-          신청을 마쳤어요
+          {method === 'APP' ? '신청서 내기' : '신청을 마쳤어요'}
         </Button>
       )}
       <div className="grid grid-cols-2 gap-2">

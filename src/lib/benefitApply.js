@@ -6,6 +6,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 // 앱은 신청서 내용과 "언제, 어떻게 신청했는지"를 기억해 신청 내역에 보여 줘요.
 // 회원마다 따로 보이게 userId를 같이 저장해요.
 export const APPLY_METHODS = {
+  APP: { label: '다온페이로 신청', icon: 'file' },
   ONLINE: { label: '온라인', icon: 'external' },
   PHONE: { label: '전화', icon: 'phone' },
   VISIT: { label: '직접 방문', icon: 'pin' },

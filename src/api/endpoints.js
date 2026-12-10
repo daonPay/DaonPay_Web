@@ -1,6 +1,8 @@
 import { syncFundLog } from '../lib/fundLog'
 import { http } from './client'
 import { FEATURES } from '../config/features'
+import { useBenefitProfile } from '../lib/benefitProfile'
+import { localProgram, localProgramsFor } from '../lib/localPrograms'
 
 // 서버에 아직 없는 API는 부르지 않고 바로 '없음(404)'으로 끝내요 (브라우저 콘솔에 빨간 오류가 안 남게). config/features.js에서 켜요
 const notReady = () => Promise.reject(Object.assign(new Error('서버에 아직 없는 기능이에요.'), { status: 404 }))
@@ -211,11 +213,25 @@ export function toBenefit(p) {
   }
 }
 const list = (r) => (Array.isArray(r) ? r : (r?.content ?? [])).map(toBenefit)
+// 앱이 직접 여는 지역 지원금(lib/localPrograms)을 서버 목록 뒤에 붙여요. 검색어가 있으면 이름·설명에서 찾아요.
+const withLocal = (items, { region, keyword } = {}) => {
+  const k = String(keyword ?? '').trim()
+  const extra = localProgramsFor(region)
+    .filter((p) => !k || `${p.name} ${p.description}`.includes(k))
+    .map(toBenefit)
+  return [...items.filter((x) => !extra.some((e) => e.serviceId === x.serviceId)), ...extra]
+}
 export const benefitApi = {
-  list: (query) => http.get('/support-programs', { query }).then(list), // ?region=&keyword=
-  get: (id) => http.get(`/support-programs/${encodeURIComponent(id)}`).then(toBenefit),
+  list: (query) => http.get('/support-programs', { query }).then((r) => withLocal(list(r), query)), // ?region=&keyword=
+  get: (id) => (localProgram(id) ? Promise.resolve(toBenefit(localProgram(id))) : http.get(`/support-programs/${encodeURIComponent(id)}`).then(toBenefit)),
   // 회원가입 때 넣은 나이·사는 곳·소득 구간 기준으로 서버가 고른 사업 (로그인 필요)
-  recommended: () => http.get('/support-programs/recommendations/me').then(list),
+  //   앱 지역 지원금은 내 시·군·구까지 맞을 때만 더해요
+  recommended: () =>
+    http.get('/support-programs/recommendations/me').then((r) => {
+      const { region, district } = useBenefitProfile.getState()
+      const mine = localProgramsFor(region).filter((p) => !p.conditions?.district || p.conditions.district === district)
+      return [...list(r), ...mine.map(toBenefit)]
+    }),
 }
 
 export const programApi = {
