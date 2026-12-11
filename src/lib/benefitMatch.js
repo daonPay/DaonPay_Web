@@ -62,6 +62,12 @@ export function evaluate(profile = {}, c = {}) {
     else if (profile.region !== c.region) fail.push(`${label}에 사는 분만 받을 수 있어요`)
     else ok.push(`사는 곳이 맞아요 (${label})`)
   }
+  // 시·군·구 (앱 지역 지원금처럼 한 시·군·구만 받는 경우)
+  if (c.district) {
+    if (!profile.district) missing.push(`사는 시·군·구 (${c.district}만)`)
+    else if (profile.district !== c.district) fail.push(`${c.district}에 사는 분만 받을 수 있어요`)
+    else ok.push(`사는 시·군·구가 맞아요 (${c.district})`)
+  }
 
   // 소득 구간 (서버와 같은 규칙: 내 구간이 사업의 최대 구간 이하)
   if (c.maxIncome) {
@@ -150,6 +156,9 @@ export function conditionRows(profile = {}, c = {}) {
       profile.region ? shortRegion(profile.region) : null,
       all ? 'ok' : !profile.region ? 'missing' : profile.region === c.region ? 'ok' : 'fail',
     )
+  }
+  if (c.district) {
+    row('district', '사는 시·군·구', `${c.district}만`, profile.district, !profile.district ? 'missing' : profile.district === c.district ? 'ok' : 'fail')
   }
   if (c.maxIncome) {
     row(
